@@ -11,6 +11,7 @@ import {
 } from "./api";
 import { eventReadiness } from "./pairings";
 import type { EventPlayer, EventRow, Team } from "./types";
+import HouseRulesSection from "./HouseRulesSection";
 import PairingsSection from "./PairingsSection";
 import ReviewShareCard from "./ReviewShareCard";
 import RoundsSection from "./RoundsSection";
@@ -118,6 +119,14 @@ export default function EventDashboard() {
               void getEventById(event.id).then((ev) => ev && setEvent(ev));
             }}
           />
+
+          {summary && (
+            <HouseRulesSection
+              eventId={event.id}
+              rounds={summary.rounds}
+              editable={event.status === "draft"}
+            />
+          )}
 
           <TeamsRosterSection
             event={event}

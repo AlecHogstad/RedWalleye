@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   MemoryRouter,
+  UNSAFE_LocationContext as LocationContext,
   Link,
   NavLink,
   Route,
@@ -29,7 +30,7 @@ import MatchupsPage from "../pages/MatchupsPage";
 import TickerPage from "../pages/TickerPage";
 import PlayerPage from "../pages/PlayerPage";
 import { FORMAT_REGISTRY } from "../scoring/formats";
-import type { Format } from "../types";
+import type { Format, HouseRules } from "../types";
 import {
   ensureSession,
   currentUserId,
@@ -40,6 +41,7 @@ import {
   listCourses,
   listRoundPlayers,
   listScores,
+  getEventHouseRules,
   startRound as apiStartRound,
   finishRound as apiFinishRound,
   reopenRound as apiReopenRound,
@@ -93,6 +95,7 @@ interface ProductData {
   courses: ProductCourse[];
   roundPlayers: RoundPlayer[];
   scores: Score[];
+  houseRules: HouseRules | null;
 }
 
 /** Product course → v1 CourseDef. Hole data is synthesized until the full
@@ -116,6 +119,7 @@ function buildState(d: ProductData): TournamentState {
   d.teams.forEach((t, i) => teamIdOf.set(t.id, i === 0 ? "tA" : "tB"));
 
   const activePlayers = d.players.filter((p) => p.status === "active");
+  const activeIds = new Set(activePlayers.map((p) => p.id));
   const players: Player[] = activePlayers.map((p) => ({
     id: p.id,
     name: p.name,
@@ -177,16 +181,22 @@ function buildState(d: ProductData): TournamentState {
         sideA: [],
         sideB: [],
       };
-      const aIds = (m.sideA ?? []).filter(Boolean) as string[];
-      const bIds = (m.sideB ?? []).filter(Boolean) as string[];
+      // Seats can still name a player who was withdrawn or removed since the
+      // pairing was set; v1 only knows active players, so they drop out here.
+      const seatedA = (m.sideA ?? []).filter(Boolean) as string[];
+      const seatedB = (m.sideB ?? []).filter(Boolean) as string[];
+      const aIds = seatedA.filter((pid) => activeIds.has(pid));
+      const bIds = seatedB.filter((pid) => activeIds.has(pid));
       const id = matchId(round.id, mi);
 
       const scores: Match["scores"] = {};
       if (format === "scramble") {
         // v1 enters the team ball under a synthetic key; the product stores it
         // on the side's first player (the "carrier").
-        if (aIds[0]) scores["team:tA"] = holesOfEp(round.id, aIds[0]);
-        if (bIds[0]) scores["team:tB"] = holesOfEp(round.id, bIds[0]);
+        // The carrier is the first SEATED player (withdrawn or not), matching
+        // where setScore writes, so a withdrawal never orphans the team ball.
+        if (seatedA[0]) scores["team:tA"] = holesOfEp(round.id, seatedA[0]);
+        if (seatedB[0]) scores["team:tB"] = holesOfEp(round.id, seatedB[0]);
       } else {
         for (const pid of [...aIds, ...bIds]) scores[pid] = holesOfEp(round.id, pid);
       }
@@ -217,6 +227,7 @@ function buildState(d: ProductData): TournamentState {
     rounds,
     matches,
     sideGames,
+    houseRules: d.houseRules ?? undefined,
     activity: [], // mulligans arrive with the feature toggle; derived feed works
   };
 }
@@ -343,18 +354,19 @@ export default function V1TournamentApp() {
       setDenied(true);
       return;
     }
-    const [teams, players, rounds, courses] = await Promise.all([
+    const [teams, players, rounds, courses, houseRules] = await Promise.all([
       listTeams(eventId),
       listEventPlayers(eventId),
       listEventRounds(eventId),
       listCourses(),
+      getEventHouseRules(eventId),
     ]);
     const roundIds = rounds.map((r) => r.round.id);
     const [roundPlayers, scores] = await Promise.all([
       listRoundPlayers(roundIds),
       listScores(roundIds),
     ]);
-    setData({ event: ev, teams, players, rounds, courses, roundPlayers, scores });
+    setData({ event: ev, teams, players, rounds, courses, roundPlayers, scores, houseRules });
   }, [eventId]);
 
   useEffect(() => {
@@ -537,7 +549,8 @@ export default function V1TournamentApp() {
         };
         void writeMatches(roundId, base);
       },
-      houseRulesEditable: allPending,
+      // Read-only here: house rules are edited on the organizer dashboard.
+      houseRulesEditable: false,
       setFormatRules: warn("house rules"),
       setSideGameRules: warn("house rules"),
       resetHouseRules: warn("house rules"),
@@ -588,9 +601,15 @@ export default function V1TournamentApp() {
   return (
     <StoreContext.Provider value={store}>
       <ConfirmProvider>
-        <MemoryRouter>
-          <V1Shell event={data.event} isOrganizer={isOrganizer} />
-        </MemoryRouter>
+        {/* The app's HashRouter is already above us, and React Router refuses a
+            router inside a router. Clearing the location context lets this
+            MemoryRouter stand alone, so v1's absolute paths ("/rounds",
+            "/match/…") resolve inside the event instead of the outer app. */}
+        <LocationContext.Provider value={null as never}>
+          <MemoryRouter>
+            <V1Shell event={data.event} isOrganizer={isOrganizer} />
+          </MemoryRouter>
+        </LocationContext.Provider>
       </ConfirmProvider>
     </StoreContext.Provider>
   );

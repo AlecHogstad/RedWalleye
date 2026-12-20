@@ -142,7 +142,9 @@ function FieldRow({
   );
 }
 
-function RuleCard({
+/** One plugin's schema-driven rule controls. Shared with the product
+ *  dashboard's house-rules section. */
+export function RuleCard({
   title,
   schema,
   rules,
