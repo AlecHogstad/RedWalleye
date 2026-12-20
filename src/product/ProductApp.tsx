@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./AuthProvider";
 import LoginPage from "./LoginPage";
+import WelcomePage from "./WelcomePage";
 import ProductHome from "./ProductHome";
 import NewEventWizard from "./NewEventWizard";
 import EventDashboard from "./EventDashboard";
@@ -22,8 +23,10 @@ function Loading() {
   );
 }
 
-/** Gate: send unauthenticated visitors to /login, preserving where they were
- *  headed so a future post-login redirect can return them. */
+/** Gate: organizer screens need a real account. Visitors with no session —
+ *  and joined players, whose session is anonymous — go to the front door when
+ *  they simply wandered in, or to sign-in (which returns them) when they were
+ *  headed somewhere specific. */
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { configured, loading, user } = useAuth();
   const location = useLocation();
@@ -31,7 +34,13 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   // rather than spinning here forever.
   if (!configured) return <Navigate to="/login" replace />;
   if (loading) return <Loading />;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user || user.is_anonymous) {
+    return location.pathname === "/app" ? (
+      <Navigate to="/welcome" replace />
+    ) : (
+      <Navigate to="/login" replace state={{ from: location.pathname }} />
+    );
+  }
   return <>{children}</>;
 }
 
@@ -39,7 +48,9 @@ export default function ProductApp() {
   return (
     <AuthProvider>
       <Routes>
+        <Route path="/welcome" element={<WelcomePage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<LoginPage initialMode="up" />} />
         {/* Player join — deliberately NOT behind RequireAuth: players have no
             account; the page bootstraps an anonymous session itself. */}
         <Route path="/j/:code" element={<JoinPage />} />

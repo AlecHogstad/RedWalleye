@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthProvider";
 import {
   Page,
@@ -15,15 +15,17 @@ import {
 // Organizer auth screen — the front door of the product surface, in the
 // Red Walleye club language (shared ui.tsx primitives).
 
-export default function LoginPage() {
+export default function LoginPage({ initialMode = "in" }: { initialMode?: "in" | "up" }) {
   const { configured, loading, user, signUp, signIn } = useAuth();
-  const [mode, setMode] = useState<"in" | "up">("in");
+  const [mode, setMode] = useState<"in" | "up">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from;
 
   if (!configured) {
     return (
@@ -47,7 +49,12 @@ export default function LoginPage() {
     );
   }
   // Signed in already → into the product. The home screen owns sign-out.
-  if (user) return <Navigate to="/app" replace />;
+  // A joined player's anonymous session is not an organizer account — they
+  // still see the form. A brand-new organizer lands on the wizard, not an
+  // empty list.
+  if (user && !user.is_anonymous) {
+    return <Navigate to={from ?? (mode === "up" ? "/app/new" : "/app")} replace />;
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -59,17 +66,25 @@ export default function LoginPage() {
     setBusy(false);
     if (res.error) setError(res.error);
     else if (mode === "up")
-      setNotice("Account created. If email confirmation is on, check your inbox; otherwise you're in.");
+      setNotice("Check your email — tap the link we sent to confirm your address, then sign in here.");
   };
 
   return (
     <Page center maxWidth={400}>
+      <Link
+        to="/welcome"
+        style={{ display: "inline-block", color: colors.muted, fontSize: 13, marginBottom: 12 }}
+      >
+        ← Back
+      </Link>
       <Card>
         <h1 style={{ ...displayStyle, fontSize: 22, margin: "0 0 4px" }}>
           {mode === "in" ? "Sign in" : "Create your account"}
         </h1>
         <p style={{ ...serifItalicStyle, color: colors.muted, fontSize: 13, margin: 0 }}>
-          organizer access
+          {mode === "in"
+            ? "for organizers — players just use their invite link"
+            : "free — you'll set up your first event next"}
         </p>
 
         <form onSubmit={submit}>
