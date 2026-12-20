@@ -115,9 +115,13 @@ export default function RoundsSection({
   eventId,
   editable,
   onLifecycle,
+  onChanged,
 }: {
   eventId: string;
   editable: boolean;
+  /** Called after any round is added, edited, removed, started or finished,
+   *  so the dashboard's readiness checklist and pairings stay current. */
+  onChanged?: () => void;
   /** Called after a round starts/finishes — the event's status may have
    *  changed (first start flips the event to active), so the dashboard
    *  re-fetches it. */
@@ -169,6 +173,7 @@ export default function RoundsSection({
       const updated = await setRoundSetup({ roundId, eventId, courseId, format: sel.format });
       setRounds((prev) => (prev ?? []).map((r) => (r.round.id === roundId ? updated : r)));
       setOpen(null);
+      onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -184,6 +189,7 @@ export default function RoundsSection({
       const created = await createRound({ eventId, courseId, format: sel.format });
       setRounds((prev) => [...(prev ?? []), created]);
       setOpen(null);
+      onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -206,6 +212,7 @@ export default function RoundsSection({
         (prev ?? []).map((r) => (r.round.id === roundId ? { ...r, round: updated } : r)),
       );
       onLifecycle?.();
+      onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -219,6 +226,7 @@ export default function RoundsSection({
     setRounds((r) => (r ?? []).filter((x) => x.round.id !== roundId));
     try {
       await deleteRound(roundId);
+      onChanged?.();
     } catch (err) {
       setRounds(prev); // put it back — the delete didn't take
       setError(err instanceof Error ? err.message : String(err));

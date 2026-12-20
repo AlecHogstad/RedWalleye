@@ -21,9 +21,13 @@ import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle } f
 export default function TeamsRosterSection({
   event,
   editable,
+  onChanged,
 }: {
   event: EventRow;
   editable: boolean;
+  /** Called after any team or roster change, so the dashboard's readiness
+   *  checklist and pairings stay current. */
+  onChanged?: () => void;
 }) {
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [players, setPlayers] = useState<EventPlayer[] | null>(null);
@@ -47,6 +51,7 @@ export default function TeamsRosterSection({
         if (t.length === 0 && editable) {
           try {
             t = await createDefaultTeams(event.id);
+            onChanged?.();
           } catch {
             /* non-fatal — renders team-less; next load retries */
           }
@@ -68,6 +73,7 @@ export default function TeamsRosterSection({
       const updated = await renameTeam(teamId, teamName);
       setTeams((prev) => (prev ?? []).map((t) => (t.id === teamId ? updated : t)));
       setEditingTeam(null);
+      onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -89,6 +95,7 @@ export default function TeamsRosterSection({
       setPlayers((prev) => [...(prev ?? []), created]);
       setNewName("");
       setNewHcp("");
+      onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -101,6 +108,7 @@ export default function TeamsRosterSection({
     try {
       const updated = await updateEventPlayer(playerId, { teamId });
       setPlayers((prev) => (prev ?? []).map((p) => (p.id === playerId ? updated : p)));
+      onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -112,6 +120,7 @@ export default function TeamsRosterSection({
     setPlayers((p) => (p ?? []).filter((x) => x.id !== playerId));
     try {
       await removeEventPlayer(playerId);
+      onChanged?.();
     } catch (err) {
       setPlayers(prev); // delete didn't take — restore
       setError(err instanceof Error ? err.message : String(err));
