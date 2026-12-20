@@ -7,10 +7,12 @@ import {
   listEventPlayers,
   listEventRounds,
   listTeams,
+  listTees,
   type RoundWithGame,
 } from "./api";
 import { eventReadiness } from "./pairings";
-import type { EventPlayer, EventRow, Team } from "./types";
+import type { EventPlayer, EventRow, Team, Tee } from "./types";
+import { hasScorecard } from "./courses";
 import HouseRulesSection from "./HouseRulesSection";
 import PairingsSection from "./PairingsSection";
 import ReviewShareCard from "./ReviewShareCard";
@@ -30,6 +32,7 @@ interface Summary {
   rounds: RoundWithGame[];
   teams: Team[];
   players: EventPlayer[];
+  tees: Tee[];
 }
 
 export default function EventDashboard() {
@@ -54,9 +57,11 @@ export default function EventDashboard() {
   useEffect(() => {
     if (!eventId) return;
     let active = true;
-    Promise.all([listEventRounds(eventId), listTeams(eventId), listEventPlayers(eventId)])
-      .then(([rounds, teams, players]) => {
-        if (active) setSummary({ rounds, teams, players: players.filter((p) => p.status === "active") });
+    Promise.all([listEventRounds(eventId), listTeams(eventId), listEventPlayers(eventId), listTees()])
+      .then(([rounds, teams, players, tees]) => {
+        if (active) {
+          setSummary({ rounds, teams, tees, players: players.filter((p) => p.status === "active") });
+        }
       })
       .catch((err) => active && setError(err instanceof Error ? err.message : String(err)));
     return () => {
@@ -69,6 +74,7 @@ export default function EventDashboard() {
     return eventReadiness({
       rounds: summary.rounds.map(({ round, game }) => ({
         configured: Boolean(game && round.course_id),
+        hasScorecard: Boolean(round.course_id && hasScorecard(summary.tees, round.course_id)),
         status: round.status,
         seatsPerSide: FORMAT_REGISTRY[game?.type as Format]?.seatsPerSide ?? 2,
         matches: round.matches_json ?? [],

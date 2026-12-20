@@ -45,6 +45,11 @@ export default function ProductHome() {
           + New event
         </button>
       </Link>
+      <Link to="/app/courses" style={{ textDecoration: "none" }}>
+        <button type="button" style={{ ...ghostButtonStyle, width: "100%", marginTop: 10 }}>
+          Courses &amp; scorecards
+        </button>
+      </Link>
 
       <div style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 12 }}>
         {error && <p style={{ color: colors.danger, fontSize: 13 }}>{error}</p>}

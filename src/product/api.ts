@@ -8,6 +8,8 @@ import type { HouseRules } from "../types";
 import { getProductClient } from "./supabase";
 import type {
   Course,
+  Tee,
+  TeeHole,
   RoundMatch,
   EventPlayer,
   EventRow,
@@ -185,6 +187,91 @@ export async function createCourse(name: string, location?: string): Promise<Cou
     .single();
   if (error) throw new Error(error.message);
   return data as Course;
+}
+
+/** Rename a course / set its location. RLS: only whoever added it. */
+export async function updateCourse(
+  id: string,
+  patch: { name?: string; location?: string | null },
+): Promise<Course> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+  const row: Record<string, unknown> = {};
+  if (patch.name !== undefined) {
+    const trimmed = patch.name.trim();
+    if (!trimmed) throw new Error("Course name is required.");
+    row.name = trimmed;
+  }
+  if (patch.location !== undefined) row.location = patch.location?.trim() || null;
+  const { data, error } = await client.from("courses").update(row).eq("id", id).select();
+  if (error) throw new Error(error.message);
+  const updated = ((data ?? []) as Course[])[0];
+  if (!updated) throw new Error("Only the person who added this course can rename it.");
+  return updated;
+}
+
+/** Every tee in the shared library (small table; filtered client-side). */
+export async function listTees(): Promise<Tee[]> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+  const { data, error } = await client.from("tees").select().order("name");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Tee[];
+}
+
+export interface TeeInput {
+  name: string;
+  rating: number | null;
+  slope: number | null;
+  yardage: number | null;
+  hole_data: TeeHole[];
+}
+
+function teeRow(input: TeeInput): Record<string, unknown> {
+  const name = input.name.trim();
+  if (!name) throw new Error("Each tee needs a name.");
+  return {
+    name,
+    rating: input.rating,
+    slope: input.slope,
+    yardage: input.yardage,
+    par: input.hole_data.reduce((sum, h) => sum + h.par, 0),
+    hole_data: input.hole_data,
+  };
+}
+
+/** Add a tee set (with its scorecard) to a course. */
+export async function createTee(courseId: string, input: TeeInput): Promise<Tee> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+  const uid = await currentUserId();
+  if (!uid) throw new Error("You must be signed in.");
+  const { data, error } = await client
+    .from("tees")
+    .insert({ ...teeRow(input), course_id: courseId, created_by: uid })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return data as Tee;
+}
+
+/** Update a tee set. RLS: only whoever added it. */
+export async function updateTee(id: string, input: TeeInput): Promise<Tee> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+  const { data, error } = await client.from("tees").update(teeRow(input)).eq("id", id).select();
+  if (error) throw new Error(error.message);
+  const updated = ((data ?? []) as Tee[])[0];
+  if (!updated) throw new Error("Only the person who added this tee can change it.");
+  return updated;
+}
+
+export async function deleteTee(id: string): Promise<void> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+  const { data, error } = await client.from("tees").delete().eq("id", id).select("id");
+  if (error) throw new Error(error.message);
+  if ((data ?? []).length === 0) throw new Error("Only the person who added this tee can remove it.");
 }
 
 /** A round plus its format (the round's `games` row, when one exists). */
@@ -750,12 +837,20 @@ export async function updateRoundMatches(roundId: string, matches: RoundMatch[])
   return data as Round;
 }
 
-/** Set a round's course at start time (the v1 Start Round flow picks the
- *  course as it starts the round). */
-export async function setRoundCourse(roundId: string, courseId: string): Promise<void> {
+/** Set a round's course + tees at start time (the v1 Start Round flow picks
+ *  both as it starts the round). `teeId` is null for a course that has no
+ *  scorecard yet. */
+export async function setRoundCourse(
+  roundId: string,
+  courseId: string,
+  teeId: string | null,
+): Promise<void> {
   const client = getProductClient();
   if (!client) throw new Error("Supabase project not configured.");
-  const { error } = await client.from("rounds").update({ course_id: courseId }).eq("id", roundId);
+  const { error } = await client
+    .from("rounds")
+    .update({ course_id: courseId, tee_id: teeId })
+    .eq("id", roundId);
   if (error) throw new Error(error.message);
 }
 

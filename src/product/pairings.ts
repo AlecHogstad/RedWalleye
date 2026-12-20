@@ -125,6 +125,8 @@ export function pairingStatus(
 export interface ReadinessRound {
   /** Has a course and a format. */
   configured: boolean;
+  /** Its course has a real scorecard (not the par-4 placeholder). */
+  hasScorecard: boolean;
   status: "pending" | "active" | "final";
   seatsPerSide: number;
   matches: readonly RoundMatch[];
@@ -140,7 +142,7 @@ export interface ReadinessInput {
 }
 
 export interface ReadinessItem {
-  id: "rounds" | "roster" | "teams" | "pairings";
+  id: "rounds" | "scorecards" | "roster" | "teams" | "pairings";
   label: string;
   ok: boolean;
   detail: string;
@@ -166,6 +168,21 @@ export function eventReadiness(input: ReadinessInput): ReadinessItem[] {
         : unconfigured > 0
           ? `${plural(unconfigured, "round")} still ${unconfigured === 1 ? "needs" : "need"} a course & format`
           : `${plural(rounds.length, "round")} set`,
+  };
+
+  // Scorecards — a course added by name only plays on a placeholder card.
+  const withCourse = rounds.filter((r) => r.configured);
+  const noCard = withCourse.filter((r) => !r.hasScorecard).length;
+  const scorecardsItem: ReadinessItem = {
+    id: "scorecards",
+    label: "Scorecards",
+    ok: withCourse.length > 0 && noCard === 0,
+    detail:
+      withCourse.length === 0
+        ? "Pick a course for a round first"
+        : noCard > 0
+          ? `${plural(noCard, "round")} on a course with no scorecard — strokes will be off until one is entered`
+          : "Every course has its scorecard",
   };
 
   // Roster
@@ -218,5 +235,5 @@ export function eventReadiness(input: ReadinessInput): ReadinessItem[] {
           : "Set for every round",
   };
 
-  return [roundsItem, rosterItem, teamsItem, pairingsItem];
+  return [roundsItem, scorecardsItem, rosterItem, teamsItem, pairingsItem];
 }

@@ -4,6 +4,7 @@ import LoginPage from "./LoginPage";
 import ProductHome from "./ProductHome";
 import NewEventWizard from "./NewEventWizard";
 import EventDashboard from "./EventDashboard";
+import { CoursesPage, CourseEditorPage } from "./CoursesPage";
 import JoinPage from "./JoinPage";
 import V1TournamentApp from "./V1TournamentApp";
 import { Page, colors } from "./ui";
@@ -66,6 +67,22 @@ export default function ProductApp() {
           element={
             <RequireAuth>
               <EventDashboard />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/app/courses"
+          element={
+            <RequireAuth>
+              <CoursesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/app/courses/:courseId"
+          element={
+            <RequireAuth>
+              <CourseEditorPage />
             </RequireAuth>
           }
         />

@@ -128,13 +128,21 @@ describe("eventReadiness", () => {
     ...ids("b", 4).map((id) => ({ id, teamId: "B" })),
   ];
   const paired = randomPairings({ teamA: ids("a", 4), teamB: ids("b", 4), seatsPerSide: 2, seed: 5 });
-  const round = { configured: true, status: "pending" as const, seatsPerSide: 2, matches: paired };
+  const round = { configured: true, hasScorecard: true, status: "pending" as const, seatsPerSide: 2, matches: paired };
   const base = { rounds: [round], players, teamIds: ["A", "B"], expectedPlayers: 8 };
   const byId = (items: ReturnType<typeof eventReadiness>) =>
     Object.fromEntries(items.map((i) => [i.id, i]));
 
-  it("everything set → all four items ok", () => {
+  it("everything set → every item ok", () => {
     expect(eventReadiness(base).every((i) => i.ok)).toBe(true);
+  });
+
+  it("a course with no scorecard is flagged but blocks nothing else", () => {
+    const items = byId(eventReadiness({ ...base, rounds: [{ ...round, hasScorecard: false }] }));
+    expect(items.scorecards.ok).toBe(false);
+    expect(items.scorecards.detail).toContain("1 round on a course with no scorecard");
+    expect(items.rounds.ok).toBe(true);
+    expect(items.pairings.ok).toBe(true);
   });
 
   it("a brand-new event is all pending but never throws", () => {

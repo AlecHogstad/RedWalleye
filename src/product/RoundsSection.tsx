@@ -3,6 +3,7 @@ import { FORMAT_REGISTRY } from "../scoring/formats";
 import type { Format } from "../types";
 import {
   listCourses,
+  listTees,
   createCourse,
   listEventRounds,
   createRound,
@@ -12,7 +13,9 @@ import {
   finishRound,
   type RoundWithGame,
 } from "./api";
-import type { Course } from "./types";
+import { Link } from "react-router-dom";
+import type { Course, Tee } from "./types";
+import { hasScorecard } from "./courses";
 import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle } from "./ui";
 
 // Wizard step 2 — Rounds & courses, embedded in the event dashboard. The
@@ -129,6 +132,7 @@ export default function RoundsSection({
 }) {
   const [rounds, setRounds] = useState<RoundWithGame[] | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [tees, setTees] = useState<Tee[]>([]);
   const [error, setError] = useState<string | null>(null);
   // Which form is open: "add" | a round id | null.
   const [open, setOpen] = useState<string | null>(null);
@@ -136,11 +140,12 @@ export default function RoundsSection({
 
   useEffect(() => {
     let active = true;
-    Promise.all([listEventRounds(eventId), listCourses()])
-      .then(([r, c]) => {
+    Promise.all([listEventRounds(eventId), listCourses(), listTees()])
+      .then(([r, c, t]) => {
         if (!active) return;
         setRounds(r);
         setCourses(c);
+        setTees(t);
       })
       .catch((err) => active && setError(err instanceof Error ? err.message : String(err)));
     return () => {
@@ -281,6 +286,14 @@ export default function RoundsSection({
                 >
                   {configured ? courseName(round.course_id) : "Needs a course & format"}
                 </div>
+                {configured && round.course_id && !hasScorecard(tees, round.course_id) && (
+                  <Link
+                    to={`/app/courses/${round.course_id}`}
+                    style={{ color: colors.danger, fontSize: 12, display: "block", marginTop: 2 }}
+                  >
+                    No scorecard yet — add one →
+                  </Link>
+                )}
               </div>
               {open === null && (
                 <div style={{ display: "flex", gap: 8 }}>
