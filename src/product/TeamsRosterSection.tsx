@@ -7,6 +7,7 @@ import {
   addEventPlayer,
   updateEventPlayer,
   removeEventPlayer,
+  reinstateEventPlayer,
 } from "./api";
 import type { EventPlayer, EventRow, Team } from "./types";
 import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle } from "./ui";
@@ -16,14 +17,20 @@ import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle } f
 // stroke-play format), renameable while the event is a draft. The roster is
 // optional pre-entry: most players arrive via the share link and claim these
 // slots (O-92) — but the organizer can type names/handicaps now, assign teams,
-// and remove anyone.
+// and remove anyone. Removal stays available after tee-off: a player with no
+// scores is deleted, one who has scored is withdrawn (scores kept, out of
+// standings and pairings) and can be reinstated.
 
 export default function TeamsRosterSection({
   event,
   editable,
+  onChanged,
 }: {
   event: EventRow;
   editable: boolean;
+  /** Called after any team or roster change, so the dashboard's readiness
+   *  checklist and pairings stay current. */
+  onChanged?: () => void;
 }) {
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [players, setPlayers] = useState<EventPlayer[] | null>(null);
@@ -47,6 +54,7 @@ export default function TeamsRosterSection({
         if (t.length === 0 && editable) {
           try {
             t = await createDefaultTeams(event.id);
+            onChanged?.();
           } catch {
             /* non-fatal — renders team-less; next load retries */
           }
@@ -68,6 +76,7 @@ export default function TeamsRosterSection({
       const updated = await renameTeam(teamId, teamName);
       setTeams((prev) => (prev ?? []).map((t) => (t.id === teamId ? updated : t)));
       setEditingTeam(null);
+      onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -89,6 +98,7 @@ export default function TeamsRosterSection({
       setPlayers((prev) => [...(prev ?? []), created]);
       setNewName("");
       setNewHcp("");
+      onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -101,24 +111,49 @@ export default function TeamsRosterSection({
     try {
       const updated = await updateEventPlayer(playerId, { teamId });
       setPlayers((prev) => (prev ?? []).map((p) => (p.id === playerId ? updated : p)));
+      onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
 
-  const remove = async (playerId: string) => {
+  const remove = async (player: EventPlayer) => {
+    if (
+      !editable &&
+      !window.confirm(
+        `Remove ${player.name}? If they've entered scores they'll be withdrawn instead — scores are kept and you can reinstate them.`,
+      )
+    ) {
+      return;
+    }
     setError(null);
-    const prev = players;
-    setPlayers((p) => (p ?? []).filter((x) => x.id !== playerId));
     try {
-      await removeEventPlayer(playerId);
+      const outcome = await removeEventPlayer(player.id);
+      setPlayers((prev) =>
+        outcome === "removed"
+          ? (prev ?? []).filter((x) => x.id !== player.id)
+          : (prev ?? []).map((x) => (x.id === player.id ? { ...x, status: "withdrawn" } : x)),
+      );
+      onChanged?.();
     } catch (err) {
-      setPlayers(prev); // delete didn't take — restore
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const reinstate = async (playerId: string) => {
+    setError(null);
+    try {
+      const updated = await reinstateEventPlayer(playerId);
+      setPlayers((prev) => (prev ?? []).map((p) => (p.id === playerId ? updated : p)));
+      onChanged?.();
+    } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
 
   const active = (players ?? []).filter((p) => p.status === "active");
+  const withdrawn = (players ?? []).filter((p) => p.status === "withdrawn");
+  const canRemove = event.status !== "final";
   const countLabel =
     event.expected_players != null
       ? `${active.length} of ${event.expected_players}`
@@ -234,10 +269,10 @@ export default function TeamsRosterSection({
                   </option>
                 ))}
               </select>
-              {editable && (
+              {canRemove && (
                 <button
                   type="button"
-                  onClick={() => void remove(p.id)}
+                  onClick={() => void remove(p)}
                   style={{ ...ghostButtonStyle, fontSize: 12, color: colors.danger }}
                 >
                   Remove
@@ -245,6 +280,33 @@ export default function TeamsRosterSection({
               )}
             </div>
           ))}
+
+        {withdrawn.map((p) => (
+          <div
+            key={p.id}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              padding: "10px 0",
+              borderBottom: `1px solid ${colors.border}`,
+            }}
+          >
+            <div style={{ flex: 1, minWidth: 0, color: colors.muted }}>
+              <div style={{ fontSize: 14, fontWeight: 600, textDecoration: "line-through" }}>{p.name}</div>
+              <div style={{ fontSize: 12, marginTop: 1 }}>Withdrawn · scores kept</div>
+            </div>
+            {canRemove && (
+              <button
+                type="button"
+                onClick={() => void reinstate(p.id)}
+                style={{ ...ghostButtonStyle, fontSize: 12 }}
+              >
+                Reinstate
+              </button>
+            )}
+          </div>
+        ))}
 
         {editable && (
           <form onSubmit={addPlayer}>

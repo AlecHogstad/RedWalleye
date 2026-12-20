@@ -4,6 +4,7 @@
 // organizer owns sets organizer_id = the signed-in uid so the events_insert
 // policy (organizer_id = auth.uid()) passes.
 
+import type { HouseRules } from "../types";
 import { getProductClient } from "./supabase";
 import type {
   Course,
@@ -301,7 +302,7 @@ export async function setRoundSetup(args: {
       .eq("id", (existing as Game).id)
       .select()
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(houseRulesLockMessage(error.message));
     return { round: round as Round, game: game as Game };
   }
 
@@ -446,13 +447,111 @@ export async function updateEventPlayer(
   return data as EventPlayer;
 }
 
-/** Hard-delete a roster slot — the pre-score removal path (spec §8); the
- *  post-score soft-withdraw arrives with scoring. */
-export async function removeEventPlayer(id: string): Promise<void> {
+/** Remove a player from the event (spec §8). Before they've entered a score
+ *  the slot is hard-deleted (their round enrollments cascade away). Once they
+ *  have scores, they're soft-withdrawn instead: the scores stay for the audit
+ *  trail, and they drop out of standings and pairings. Reversible with
+ *  `reinstateEventPlayer`. RLS: organizer only. */
+export async function removeEventPlayer(id: string): Promise<"removed" | "withdrawn"> {
   const client = getProductClient();
   if (!client) throw new Error("Supabase project not configured.");
+
+  const { data: enrollments, error: rpErr } = await client
+    .from("round_players")
+    .select("id")
+    .eq("event_player_id", id);
+  if (rpErr) throw new Error(rpErr.message);
+  const rpIds = ((enrollments ?? []) as { id: string }[]).map((r) => r.id);
+
+  let hasScores = false;
+  if (rpIds.length > 0) {
+    const { count, error: scErr } = await client
+      .from("scores")
+      .select("id", { count: "exact", head: true })
+      .in("round_player_id", rpIds)
+      .not("strokes", "is", null);
+    if (scErr) throw new Error(scErr.message);
+    hasScores = (count ?? 0) > 0;
+  }
+
+  if (hasScores) {
+    const { error } = await client.from("event_players").update({ status: "withdrawn" }).eq("id", id);
+    if (error) throw new Error(error.message);
+    return "withdrawn";
+  }
   const { error } = await client.from("event_players").delete().eq("id", id);
   if (error) throw new Error(error.message);
+  return "removed";
+}
+
+/** Undo a withdrawal — the player and their retained scores count again. */
+export async function reinstateEventPlayer(id: string): Promise<EventPlayer> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+  const { data, error } = await client
+    .from("event_players")
+    .update({ status: "active" })
+    .eq("id", id)
+    .select(PLAYER_COLS)
+    .single();
+  if (error) throw new Error(error.message);
+  return data as EventPlayer;
+}
+
+// ---------------------------------------------------------------------------
+// House rules — one event-wide `games` row (round_id null) whose config_json
+// is the engine's HouseRules blob: per-format and per-side-game overrides on
+// top of each plugin's defaults. Editable while the event is a draft; the
+// database refuses writes once the first round has started (migration
+// …001000), so the lock doesn't depend on the client.
+// ---------------------------------------------------------------------------
+
+export const HOUSE_RULES_TYPE = "house_rules";
+
+export async function getEventHouseRules(eventId: string): Promise<HouseRules | null> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+  const { data, error } = await client
+    .from("games")
+    .select()
+    .eq("event_id", eventId)
+    .is("round_id", null)
+    .eq("type", HOUSE_RULES_TYPE)
+    .order("created_at")
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const row = ((data ?? []) as Game[])[0];
+  if (!row) return null;
+  const cfg = (row.config_json ?? {}) as Partial<HouseRules>;
+  return { formats: cfg.formats ?? {}, sideGames: cfg.sideGames ?? {} };
+}
+
+export async function saveEventHouseRules(eventId: string, rules: HouseRules): Promise<void> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+  const { data: existing, error: findErr } = await client
+    .from("games")
+    .select("id")
+    .eq("event_id", eventId)
+    .is("round_id", null)
+    .eq("type", HOUSE_RULES_TYPE)
+    .order("created_at")
+    .limit(1);
+  if (findErr) throw new Error(findErr.message);
+  const id = ((existing ?? []) as { id: string }[])[0]?.id;
+  const { error } = id
+    ? await client.from("games").update({ config_json: rules }).eq("id", id)
+    : await client
+        .from("games")
+        .insert({ event_id: eventId, round_id: null, type: HOUSE_RULES_TYPE, config_json: rules });
+  if (error) throw new Error(houseRulesLockMessage(error.message));
+}
+
+/** Turn the database's lock error into something an organizer can read. */
+function houseRulesLockMessage(message: string): string {
+  return message.includes("locked once the first round starts")
+    ? "The event is underway — games and house rules are locked."
+    : message;
 }
 
 // ---------------------------------------------------------------------------

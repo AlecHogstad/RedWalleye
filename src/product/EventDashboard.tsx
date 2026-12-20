@@ -1,27 +1,44 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getEventById } from "./api";
-import type { EventRow } from "./types";
+import { FORMAT_REGISTRY } from "../scoring/formats";
+import type { Format } from "../types";
+import {
+  getEventById,
+  listEventPlayers,
+  listEventRounds,
+  listTeams,
+  type RoundWithGame,
+} from "./api";
+import { eventReadiness } from "./pairings";
+import type { EventPlayer, EventRow, Team } from "./types";
+import HouseRulesSection from "./HouseRulesSection";
+import PairingsSection from "./PairingsSection";
+import ReviewShareCard from "./ReviewShareCard";
 import RoundsSection from "./RoundsSection";
 import TeamsRosterSection from "./TeamsRosterSection";
 import EventDetailsCard from "./EventDetailsCard";
-import { Page, Card, colors, displayStyle, ghostButtonStyle, buttonStyle, StatusPill } from "./ui";
+import { Page, colors, displayStyle, ghostButtonStyle, StatusPill } from "./ui";
 
 // Event dashboard — where an organizer lands after creating an event and the
-// hub the wizard's later steps hang off. This first slice confirms the row
-// exists and surfaces the live share link + join code (spec §9 step 5). Rounds,
-// teams, roster, and pairings get their sections here as they're built.
+// hub the wizard's later steps hang off: details, rounds, teams & roster,
+// pairings, and the review & share card (spec §9 step 5) with its readiness
+// checklist. Each section owns its own editing state; the dashboard keeps a
+// read-only summary of rounds/teams/roster for the checklist and pairings,
+// re-read whenever a section reports a change.
 
-function shareUrl(code: string): string {
-  const base = window.location.href.split("#")[0];
-  return `${base}#/j/${code}`;
+interface Summary {
+  rounds: RoundWithGame[];
+  teams: Team[];
+  players: EventPlayer[];
 }
 
 export default function EventDashboard() {
   const { eventId } = useParams<{ eventId: string }>();
   const [event, setEvent] = useState<EventRow | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [version, setVersion] = useState(0);
+  const refresh = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     if (!eventId) return;
@@ -34,15 +51,33 @@ export default function EventDashboard() {
     };
   }, [eventId]);
 
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setCopied(false);
-    }
-  };
+  useEffect(() => {
+    if (!eventId) return;
+    let active = true;
+    Promise.all([listEventRounds(eventId), listTeams(eventId), listEventPlayers(eventId)])
+      .then(([rounds, teams, players]) => {
+        if (active) setSummary({ rounds, teams, players: players.filter((p) => p.status === "active") });
+      })
+      .catch((err) => active && setError(err instanceof Error ? err.message : String(err)));
+    return () => {
+      active = false;
+    };
+  }, [eventId, version]);
+
+  const readiness = useMemo(() => {
+    if (!summary || !event) return null;
+    return eventReadiness({
+      rounds: summary.rounds.map(({ round, game }) => ({
+        configured: Boolean(game && round.course_id),
+        status: round.status,
+        seatsPerSide: FORMAT_REGISTRY[game?.type as Format]?.seatsPerSide ?? 2,
+        matches: round.matches_json ?? [],
+      })),
+      players: summary.players.map((p) => ({ id: p.id, teamId: p.team_id })),
+      teamIds: summary.teams.map((t) => t.id),
+      expectedPlayers: event.expected_players,
+    });
+  }, [summary, event]);
 
   return (
     <Page>
@@ -74,53 +109,40 @@ export default function EventDashboard() {
             onSaved={setEvent}
           />
 
-          <Card>
-            <div style={{ fontSize: 13, color: colors.muted, marginBottom: 8 }}>
-              Share link — anyone with this can join
-            </div>
-            <div
-              style={{
-                fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-                fontSize: 13,
-                color: colors.text,
-                wordBreak: "break-all",
-                marginBottom: 6,
-              }}
-            >
-              {shareUrl(event.join_code)}
-            </div>
-            <div style={{ fontSize: 13, color: colors.muted }}>
-              Event code:{" "}
-              <span style={{ color: colors.text, fontWeight: 700, letterSpacing: "0.08em" }}>
-                {event.join_code}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => void copy(shareUrl(event.join_code))}
-              style={{ ...buttonStyle, marginTop: 14 }}
-            >
-              {copied ? "Copied ✓" : "Copy link"}
-            </button>
-          </Card>
+          <ReviewShareCard event={event} items={readiness} />
 
           <RoundsSection
             eventId={event.id}
             editable={event.status === "draft"}
+            onChanged={refresh}
             onLifecycle={() => {
               void getEventById(event.id).then((ev) => ev && setEvent(ev));
             }}
           />
 
-          <TeamsRosterSection event={event} editable={event.status === "draft"} />
+          {summary && (
+            <HouseRulesSection
+              eventId={event.id}
+              rounds={summary.rounds}
+              editable={event.status === "draft"}
+            />
+          )}
 
-          <Card>
-            <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Next up</div>
-            <p style={{ color: colors.muted, fontSize: 14, lineHeight: 1.6, margin: 0 }}>
-              The join link for players and match pairings are coming next. Your event is a
-              draft — everything stays editable until the first round starts.
-            </p>
-          </Card>
+          <TeamsRosterSection
+            event={event}
+            editable={event.status === "draft"}
+            onChanged={refresh}
+          />
+
+          {summary && (
+            <PairingsSection
+              eventId={event.id}
+              rounds={summary.rounds}
+              teams={summary.teams}
+              players={summary.players}
+              onChanged={refresh}
+            />
+          )}
           </div>
         </>
       )}
