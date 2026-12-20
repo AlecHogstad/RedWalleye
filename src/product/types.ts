@@ -73,6 +73,8 @@ export interface Tee {
   rating: number | null;
   slope: number | null;
   par: number | null;
+  /** Total yards as printed on the card (per-hole yards may be unknown). */
+  yardage: number | null;
   hole_data: TeeHole[];
   created_by: string | null;
   created_at: string;

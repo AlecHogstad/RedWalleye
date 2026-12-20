@@ -140,8 +140,16 @@ export default function JoinPage() {
         <Card>
           <h1 style={{ ...displayStyle, fontSize: 20, margin: "0 0 8px" }}>Invite not found</h1>
           <p style={{ color: colors.muted, fontSize: 14, lineHeight: 1.6 }}>
-            This link's event code isn't recognized. Ask the organizer to re-send the link.
+            The code <strong style={{ color: colors.text }}>{code}</strong> isn't recognized. Ask the
+            organizer to re-send the link, or try typing the code again.
           </p>
+          <button
+            type="button"
+            style={{ ...ghostButtonStyle, marginTop: 6 }}
+            onClick={() => navigate("/welcome")}
+          >
+            Enter a code
+          </button>
         </Card>
       </Page>
     );

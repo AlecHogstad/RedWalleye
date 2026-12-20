@@ -48,6 +48,7 @@ anonymously (→ `authenticated`) and reach an event only through the O-92 RPCs.
 | `…_rounds_scores_games.sql` | `courses`, `tees` (global library), `rounds` (nullable `event_id` = solo), `round_players`, `scores`, `games` + RLS (O-90) |
 | `…_join_claim_rpcs.sql` | `get_event_by_code` / `claim_slot` / `add_self` — no-account join by link (O-92) |
 | `…_profiles.sql` | `profiles` + auto-provision trigger for real (non-anonymous) accounts (O-91) |
+| `…_tees_yardage.sql` | `tees.yardage` — the card's total yards per tee set |
 | `…_lock_games_after_tee_off.sql` | trigger refusing `games` writes (round formats + the event-wide house-rules row) once the event leaves `draft` (O-100) |
 
 ## RLS shape

@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import {
   MemoryRouter,
   UNSAFE_LocationContext as LocationContext,
+  UNSAFE_RouteContext as RouteContext,
   Link,
   NavLink,
   Route,
@@ -11,7 +12,6 @@ import {
   useNavigate,
 } from "react-router-dom";
 import type {
-  CourseDef,
   Match,
   MatchSideGames,
   Player,
@@ -39,6 +39,7 @@ import {
   listEventPlayers,
   listEventRounds,
   listCourses,
+  listTees,
   listRoundPlayers,
   listScores,
   getEventHouseRules,
@@ -58,7 +59,9 @@ import type {
   RoundPlayer,
   Score,
   Team as ProductTeam,
+  Tee,
 } from "./types";
+import { teeIdForName, teeNameForRound, toCourseDef } from "./courses";
 import { Page, Card, colors, displayStyle } from "./ui";
 
 // ============================================================================
@@ -73,8 +76,6 @@ import { Page, Card, colors, displayStyle } from "./ui";
 
 const POLL_MS = 15_000;
 const TEAM_COLORS = ["#de4f2c", "#1e4a2b"]; // A orange, B green (v1 seed)
-const DEFAULT_TEE = { name: "Standard", yardage: 6200, rating: 72.0, slope: 113 };
-
 /** matchId codec: product matches are (roundId, index) pairs. */
 const matchId = (roundId: string, idx: number) => `${roundId}~${idx}`;
 const parseMatchId = (id: string): { roundId: string; idx: number } => {
@@ -93,24 +94,10 @@ interface ProductData {
   players: EventPlayer[];
   rounds: RoundWithGame[];
   courses: ProductCourse[];
+  tees: Tee[];
   roundPlayers: RoundPlayer[];
   scores: Score[];
   houseRules: HouseRules | null;
-}
-
-/** Product course → v1 CourseDef. Hole data is synthesized until the full
- *  course picker (O-96) carries real scorecards: par 4s, SI = hole number. */
-function toCourseDef(c: ProductCourse): CourseDef {
-  return {
-    id: c.id,
-    name: c.name,
-    holes: Array.from({ length: 18 }, (_, i) => ({
-      number: i + 1,
-      par: 4,
-      strokeIndex: i + 1,
-    })),
-    tees: [DEFAULT_TEE],
-  };
 }
 
 /** The whole mapping: product rows → the exact TournamentState v1 renders. */
@@ -163,7 +150,10 @@ function buildState(d: ProductData): TournamentState {
       format,
       status: round.status,
       courseId: round.course_id ?? undefined,
-      teeName: round.status !== "pending" && round.course_id ? DEFAULT_TEE.name : undefined,
+      teeName:
+        round.status !== "pending" && round.course_id
+          ? teeNameForRound(d.tees, round.course_id, round.tee_id)
+          : undefined,
     });
 
     const seats = seatsFor(format);
@@ -215,7 +205,7 @@ function buildState(d: ProductData): TournamentState {
 
   return {
     version: 1,
-    courses: d.courses.map(toCourseDef),
+    courses: d.courses.map((c) => toCourseDef(c, d.tees)),
     // Always exactly two teams — v1 assumes tA/tB exist. Fall back to defaults
     // if the event's team rows haven't been seeded yet.
     teams: [0, 1].map((i) => ({
@@ -336,6 +326,9 @@ function V1Shell({ event, isOrganizer }: { event: EventRow; isOrganizer: boolean
   );
 }
 
+/** A blank route context — what a top-level router starts from. */
+const ROOT_ROUTE_CONTEXT = { outlet: null, matches: [], isDataRoute: false };
+
 // --- The provider: product data in, StoreValue out ---------------------------
 
 export default function V1TournamentApp() {
@@ -354,11 +347,12 @@ export default function V1TournamentApp() {
       setDenied(true);
       return;
     }
-    const [teams, players, rounds, courses, houseRules] = await Promise.all([
+    const [teams, players, rounds, courses, tees, houseRules] = await Promise.all([
       listTeams(eventId),
       listEventPlayers(eventId),
       listEventRounds(eventId),
       listCourses(),
+      listTees(),
       getEventHouseRules(eventId),
     ]);
     const roundIds = rounds.map((r) => r.round.id);
@@ -366,7 +360,7 @@ export default function V1TournamentApp() {
       listRoundPlayers(roundIds),
       listScores(roundIds),
     ]);
-    setData({ event: ev, teams, players, rounds, courses, roundPlayers, scores, houseRules });
+    setData({ event: ev, teams, players, rounds, courses, tees, roundPlayers, scores, houseRules });
   }, [eventId]);
 
   useEffect(() => {
@@ -486,9 +480,9 @@ export default function V1TournamentApp() {
       setScore,
       updatePlayer: warn("player editing"),
       updateHole: warn("hole editing"),
-      startRound: (roundId, courseId) => {
+      startRound: (roundId, courseId, teeName) => {
         void (async () => {
-          await setRoundCourse(roundId, courseId);
+          await setRoundCourse(roundId, courseId, teeIdForName(data.tees, courseId, teeName));
           await apiStartRound(roundId, data.event.id);
           await load();
         })().catch((err) => setError(err instanceof Error ? err.message : String(err)));
@@ -603,12 +597,16 @@ export default function V1TournamentApp() {
       <ConfirmProvider>
         {/* The app's HashRouter is already above us, and React Router refuses a
             router inside a router. Clearing the location context lets this
-            MemoryRouter stand alone, so v1's absolute paths ("/rounds",
-            "/match/…") resolve inside the event instead of the outer app. */}
+            MemoryRouter stand alone; clearing the route context stops its
+            <Routes> from matching relative to the outer "/e/:eventId" route.
+            Together, v1's absolute paths ("/rounds", "/match/…") resolve
+            inside the event instead of the outer app. */}
         <LocationContext.Provider value={null as never}>
-          <MemoryRouter>
-            <V1Shell event={data.event} isOrganizer={isOrganizer} />
-          </MemoryRouter>
+          <RouteContext.Provider value={ROOT_ROUTE_CONTEXT}>
+            <MemoryRouter>
+              <V1Shell event={data.event} isOrganizer={isOrganizer} />
+            </MemoryRouter>
+          </RouteContext.Provider>
         </LocationContext.Provider>
       </ConfirmProvider>
     </StoreContext.Provider>
