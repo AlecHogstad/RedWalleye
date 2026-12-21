@@ -1,3 +1,4 @@
+import { brandTeamColor } from "../theme/tokens";
 import {
   createContext,
   useCallback,
@@ -151,6 +152,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const state = useMemo(() => {
     const merged = syncEnabled ? applyRemote(seedState(), remote) : structuredClone(localState);
     reconcileDraftTeams(merged);
+    for (const t of merged.teams) t.color = brandTeamColor(t.color);
     return merged;
   }, [remote, localState]);
 

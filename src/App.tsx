@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Route, Routes, useLocation, Link, useNavigate } from "react-router-dom";
+import { Route, Routes, useLocation, Link } from "react-router-dom";
 import HomePage from "./pages/HomePage";
 import RoundsPage from "./pages/RoundsPage";
 import MatchPage from "./pages/MatchPage";
@@ -16,8 +16,12 @@ import SettingsResetPage from "./pages/SettingsResetPage";
 import TickerPage from "./pages/TickerPage";
 import PlayerPage from "./pages/PlayerPage";
 import GpsDemoPage from "./pages/GpsDemoPage";
-import { PoleFlag } from "./components/CheckFlag";
-import { TrophyIcon, FlagIcon, GearIcon, TickerIcon } from "./components/Icons";
+import {
+  ScorePill,
+  TournamentHeader,
+  useRememberMatch,
+  type MenuItem,
+} from "./components/TournamentNav";
 import { ConfirmProvider } from "./components/ConfirmDialog";
 import { useStore } from "./store/store";
 import { watchForUpdate } from "./sync/versionCheck";
@@ -31,26 +35,27 @@ function useUpdateReady(): boolean {
   return ready;
 }
 
-/** Each screen gets its own block color, like the inspo phones. */
+/** Pine leads everywhere; the scorecard sits on the dusty-sky block. */
 function themeFor(pathname: string): string {
   if (pathname.startsWith("/match")) return "theme-blue";
-  if (pathname.startsWith("/gps")) return "theme-sand";
-  if (pathname.startsWith("/settings")) return "theme-green";
   return "theme-green";
 }
 
-/** Back link for interior screens that drop the tab bar. */
-function interiorBack(pathname: string):
-  | { type: "link"; to: string; label: string }
-  | { type: "back"; label: string }
-  | null {
-  if (pathname.startsWith("/match/")) return { type: "link", to: "/rounds", label: "← Rounds" };
-  if (pathname.startsWith("/start/")) return { type: "link", to: "/rounds", label: "← Rounds" };
-  if (pathname.startsWith("/matchups/")) return { type: "link", to: "/rounds", label: "← Rounds" };
-  if (pathname === "/draft") return { type: "link", to: "/settings", label: "← Settings" };
-  if (pathname === "/gps") return { type: "link", to: "/settings", label: "← Settings" };
-  if (pathname.startsWith("/player/")) return { type: "link", to: "/", label: "← Leaderboard" };
-  if (pathname.startsWith("/ticker")) return { type: "back", label: "← Back" };
+const MENU: MenuItem[] = [
+  { label: "Board", to: "/" },
+  { label: "Rounds", to: "/rounds" },
+  { label: "Feed", to: "/ticker" },
+  { label: "Settings", to: "/settings" },
+];
+
+/** Back link for interior screens (the ones a browse screen leads into). */
+function interiorBack(pathname: string): { to: string; label: string } | null {
+  if (pathname.startsWith("/match/")) return { to: "/rounds", label: "← Rounds" };
+  if (pathname.startsWith("/start/")) return { to: "/rounds", label: "← Rounds" };
+  if (pathname.startsWith("/matchups/")) return { to: "/rounds", label: "← Rounds" };
+  if (pathname === "/draft") return { to: "/settings", label: "← Settings" };
+  if (pathname === "/gps") return { to: "/settings", label: "← Settings" };
+  if (pathname.startsWith("/player/")) return { to: "/", label: "← Board" };
   return null;
 }
 
@@ -65,21 +70,13 @@ function ScrollToTop() {
 
 export default function App() {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const { syncStatus } = useStore();
   const updateReady = useUpdateReady();
-  // Scoring and the activity page drop the tab bar — the ← back pill is the
-  // way out, and the reclaimed space keeps steppers clear of accidental taps.
-  const showTabs =
-    !pathname.startsWith("/match") &&
-    !pathname.startsWith("/start") &&
-    !pathname.startsWith("/matchups") &&
-    !pathname.startsWith("/draft") &&
-    !pathname.startsWith("/gps") &&
-    !pathname.startsWith("/player") &&
-    !pathname.startsWith("/ticker");
-  const onTicker = pathname.startsWith("/ticker");
-  const back = !showTabs ? interiorBack(pathname) : null;
+  useRememberMatch();
+  const back = interiorBack(pathname);
+  // Browse screens carry the pinned score pill; interior screens don't, which
+  // keeps steppers clear of accidental taps.
+  const browse = back == null && !pathname.startsWith("/settings");
 
   // Product surface (organizer accounts) renders outside the v1 golf-club
   // shell. Kept after all hooks above so hook order is stable across routes.
@@ -97,62 +94,33 @@ export default function App() {
   return (
     <ConfirmProvider>
     <ScrollToTop />
-    <div className={`app ${themeFor(pathname)} ${showTabs ? "" : "no-tabs"}`}>
+    <div className={`app ${themeFor(pathname)} ${browse ? "" : "no-tabs"}`}>
       {updateReady && (
         <button
           className="update-banner"
           onClick={() => window.location.reload()}
         >
-          New version available — tap to update
+          New version available. Tap to update
         </button>
       )}
-      <header className="topbar">
-        {back ? (
-          back.type === "link" ? (
-            <Link className="badge topbar-back" to={back.to}>
+      <TournamentHeader
+        title="Hayward Invitational"
+        back={
+          back && (
+            <Link className="topbar-back" to={back.to}>
               {back.label}
             </Link>
-          ) : (
-            <button
-              type="button"
-              className="badge topbar-back"
-              onClick={() => {
-                if (window.history.length > 1) navigate(-1);
-                else navigate("/");
-              }}
-            >
-              {back.label}
-            </button>
           )
-        ) : (
-          <>
-            <div className="lockup" aria-label="5th Annual Hayward Invitational">
-              <PoleFlag />
-              <span>5th</span>
-            </div>
-            <div className="wordmark">
-              Hayward
-              <br />
-              Invitational
-            </div>
-          </>
-        )}
-        <span className="spacer" />
-        {syncStatus === "local" ? (
-          <span className="est">est. 2026</span>
-        ) : (
-          <span className={`sync ${syncStatus}`}>
-            ● {syncStatus === "online" ? "live" : "offline"}
-          </span>
-        )}
-        <Link
-          to="/ticker"
-          className={`header-btn ${onTicker ? "active" : ""}`}
-          aria-label="Activity ticker"
-        >
-          <TickerIcon />
-        </Link>
-      </header>
+        }
+        status={
+          syncStatus === "local" ? null : (
+            <span className={`sync ${syncStatus}`}>
+              {syncStatus === "online" ? "Live" : "Offline"}
+            </span>
+          )
+        }
+        items={MENU}
+      />
 
       <main>
         <Routes>
@@ -175,34 +143,7 @@ export default function App() {
         </Routes>
       </main>
 
-      {showTabs && (
-        <nav className="tabbar">
-          <NavLink to="/" end>
-            <span className="tab-inner">
-              <span className="tab-icon">
-                <TrophyIcon />
-              </span>
-              <span className="tab-label">Leaderboard</span>
-            </span>
-          </NavLink>
-          <NavLink to="/rounds">
-            <span className="tab-inner">
-              <span className="tab-icon">
-                <FlagIcon />
-              </span>
-              <span className="tab-label">Rounds</span>
-            </span>
-          </NavLink>
-          <NavLink to="/settings">
-            <span className="tab-inner">
-              <span className="tab-icon">
-                <GearIcon size={20} />
-              </span>
-              <span className="tab-label">Settings</span>
-            </span>
-          </NavLink>
-        </nav>
-      )}
+      {browse && <ScorePill />}
     </div>
     </ConfirmProvider>
   );

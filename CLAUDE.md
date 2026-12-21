@@ -143,12 +143,24 @@ Tight (light headlines) + Instrument Serif italic, both self-hosted via
 The italic serif has a rule, written at the top of `ui.tsx`: it marks the
 answer (result, margin, status), once per screen at most, never on forms.
 The event dashboard and events list inherit the tokens but are not yet laid
-out to the new designs. Navigation decision for the tournament screens: a
-menu button, not a bottom tab bar.
+out to the new designs.
 
-**Old language (v1 tournament screens: board, rounds, scorecard, teams).**
-Still the vintage theme below, in `src/index.css`. Migrate these onto the
-tokens screen by screen; do not add new uses of the old palette.
+**Tournament screens (board, rounds, scorecard) are on the new language too.**
+`src/index.css` keeps its old variable names (`--orange`, `--green`,
+`--blue-pale`, `--font-display`, `--font-serif`) but they now alias the tokens,
+so every v1 screen picked up the palette and Inter Tight. Italic is gone from
+those rules; use the `.answer` class for the one italic per screen (board
+margin, live match result). Navigation is `src/components/TournamentNav.tsx`,
+shared by `App.tsx` and `V1TournamentApp.tsx`: a Menu button opening a
+full-screen pine menu, plus a pinned "Score hole N" pill on browse screens
+while a round is active (it remembers the last match opened on this phone).
+There is no bottom tab bar. Rounds are collapsible rows; the round in play is
+open on the sky block. Team colours stored before the redesign are mapped to
+the palette at read time by `brandTeamColor` (no `STATE_VERSION` bump).
+
+**Still only re-coloured, not re-laid-out:** feed, settings pages, draft,
+matchups, start round, player page. The notes below describe the old vintage
+look and remain only as history for those screens' structure.
 
 ### Vintage country-club theme (v1 screens only)
 

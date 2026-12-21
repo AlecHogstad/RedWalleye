@@ -138,7 +138,7 @@ function DraftSetup({
         </p>
         <div className="card">
           <div className="field">
-            <span className="dot" style={{ background: "#de4f2c" }} />
+            <span className="dot" style={{ background: "var(--orange)" }} />
             <label style={{ width: 74 }}>Captain A</label>
             <select
               className="wide roster-select"
@@ -151,7 +151,7 @@ function DraftSetup({
             </select>
           </div>
           <div className="field">
-            <span className="dot" style={{ background: "#2e6b3e" }} />
+            <span className="dot" style={{ background: "var(--green)" }} />
             <label style={{ width: 74 }}>Captain B</label>
             <select
               className="wide roster-select"

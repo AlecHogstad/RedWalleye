@@ -30,3 +30,17 @@ export function applyThemeVars(root: HTMLElement = document.documentElement): vo
   root.style.setProperty("--tp-font-sans", fonts.sans);
   root.style.setProperty("--tp-font-serif", fonts.serif);
 }
+
+/** Team colours saved before the redesign (the old orange and greens), mapped
+ *  to their place in the new palette. Stored data is left alone: rewriting it
+ *  would mean a new STATE_VERSION, which wipes scores. Anything else (a colour
+ *  an organizer picked) passes through. */
+const LEGACY_TEAM_COLORS: Record<string, string> = {
+  "#de4f2c": palette.burgundy,
+  "#2e6b3e": palette.pine,
+  "#1e4a2b": palette.pine,
+};
+
+export function brandTeamColor(color: string): string {
+  return LEGACY_TEAM_COLORS[color.toLowerCase()] ?? color;
+}
