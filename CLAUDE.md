@@ -142,6 +142,12 @@ Tight (light headlines) + Instrument Serif italic, both self-hosted via
 `@fontsource`; hairline rows instead of cards; pill buttons in sentence case.
 The italic serif has a rule, written at the top of `ui.tsx`: it marks the
 answer (result, margin, status), once per screen at most, never on forms.
+Joining asks each player for their own handicap (`JoinPage.tsx`): required
+when adding yourself, and a prefilled confirm step after tapping a pre-entered
+name. It is written with `updateEventPlayer` under the existing rule that a
+player may edit their own claimed slot; the organizer can correct it inline on
+the roster.
+
 The organizer screens follow it too: events list (with a "Playing in" list of
 events joined as a player, `listPlayingEvents`), new-event form, and the
 event dashboard, which is the "Set up event" hub (invite code on the sky block,

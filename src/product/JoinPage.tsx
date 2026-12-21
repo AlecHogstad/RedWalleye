@@ -5,6 +5,8 @@ import {
   getEventByCode,
   claimSlot,
   addSelf,
+  listEventPlayers,
+  updateEventPlayer,
   type JoinEventInfo,
   type JoinRosterEntry,
 } from "./api";
@@ -28,6 +30,22 @@ import {
 // taps their name (or adds themselves), and they're bound to the roster slot.
 // The 4-digit rejoin PIN is their recovery: it re-binds the slot on a new
 // phone / cleared browser, and resolves "two guys tapped Mike".
+//
+// Players enter their own handicap as they join: required when adding
+// yourself, and a confirm step after tapping a pre-entered name (prefilled
+// with whatever the organizer put down). The organizer can still correct it
+// on the roster.
+
+/** Parse a handicap index. Throws a readable message when it isn't one. */
+function parseHandicap(raw: string): number {
+  const text = raw.trim().replace(",", ".");
+  // A "plus" handicap is better than scratch, stored as a negative index.
+  const h = text.startsWith("+") ? -Number(text.slice(1)) : Number(text);
+  if (text === "" || !Number.isFinite(h) || h < -10 || h > 54) {
+    throw new Error("Enter your handicap as a number between +10 and 54, like 12.4.");
+  }
+  return Math.round(h * 10) / 10;
+}
 
 interface Joined {
   playerId: string;
@@ -62,6 +80,8 @@ export default function JoinPage() {
   const [name, setName] = useState("");
   const [hcp, setHcp] = useState("");
   const [busy, setBusy] = useState(false);
+  // Set after a name is claimed: the slot is theirs, the handicap is next.
+  const [hcpFor, setHcpFor] = useState<(Joined & { was: string }) | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -93,7 +113,18 @@ export default function JoinPage() {
     setError(null);
     try {
       const res = await claimSlot(code, entry.id, withPin);
-      finish(res.player_id, entry.name, res.rejoin_pin);
+      // Prefill with what the organizer entered, if anything. Not being able
+      // to read it is fine: the player types theirs either way.
+      let current = "";
+      try {
+        const me = (await listEventPlayers(res.event_id)).find((p) => p.id === res.player_id);
+        if (me?.handicap != null) current = String(me.handicap);
+      } catch {
+        current = "";
+      }
+      setHcp(current);
+      setPinFor(null);
+      setHcpFor({ playerId: res.player_id, name: entry.name, pin: res.rejoin_pin, was: current });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setError(
@@ -106,16 +137,31 @@ export default function JoinPage() {
     }
   };
 
+  const submitHandicap = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || !hcpFor) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await updateEventPlayer(hcpFor.playerId, { handicap: parseHandicap(hcp) });
+      const done = hcpFor;
+      setHcpFor(null);
+      setHcp("");
+      finish(done.playerId, done.name, done.pin);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submitAdd = async (e: FormEvent) => {
     e.preventDefault();
     if (busy || !name.trim()) return;
     setBusy(true);
     setError(null);
     try {
-      const h = hcp.trim() === "" ? null : Number(hcp);
-      if (h !== null && (!Number.isFinite(h) || h < -10 || h > 54)) {
-        throw new Error("Handicap must be a number between -10 and 54.");
-      }
+      const h = parseHandicap(hcp);
       const res = await addSelf(code, name, h);
       finish(res.player_id, name.trim(), res.rejoin_pin);
     } catch (err) {
@@ -234,6 +280,47 @@ export default function JoinPage() {
     );
   }
 
+  if (hcpFor) {
+    return (
+      <Screen>
+        <TopBar right={info.event.name} />
+        <div style={column}>
+          <h1 style={headlineStyle}>Your handicap</h1>
+          <p style={lead}>
+            {hcpFor.was
+              ? `${hcpFor.name}, you're down as ${hcpFor.was}. Change it if that's off.`
+              : `${hcpFor.name}, enter your handicap index.`}{" "}
+            It sets the strokes you give or get in each match.
+          </p>
+          <form onSubmit={submitHandicap} style={{ display: "flex", flexDirection: "column" }}>
+            <label style={{ ...labelStyle, marginTop: 0 }} htmlFor="join-my-hcp">Handicap</label>
+            <input
+              id="join-my-hcp"
+              style={{ ...inputStyle, fontSize: 28 }}
+              value={hcp}
+              onChange={(e) => setHcp(e.target.value)}
+              placeholder="12.4"
+              inputMode="decimal"
+              autoFocus
+              required
+            />
+            <p style={{ ...lead, fontSize: 13, marginTop: 10 }}>
+              No official handicap? Enter your best guess. The organizer can adjust it.
+            </p>
+            {error && <p role="alert" style={{ color: colors.danger, fontSize: 14, margin: "14px 0 0" }}>{error}</p>}
+            <button
+              type="submit"
+              disabled={busy || !hcp.trim()}
+              style={{ ...buttonStyle, marginTop: 24, opacity: busy || !hcp.trim() ? 0.6 : 1 }}
+            >
+              {busy ? "Saving…" : "Save and continue"}
+            </button>
+          </form>
+        </div>
+      </Screen>
+    );
+  }
+
   if (pinFor) {
     const back = () => {
       setPinFor(null);
@@ -301,7 +388,7 @@ export default function JoinPage() {
               autoFocus
               required
             />
-            <label style={labelStyle} htmlFor="join-hcp">Handicap (optional)</label>
+            <label style={labelStyle} htmlFor="join-hcp">Handicap</label>
             <input
               id="join-hcp"
               style={inputStyle}
@@ -309,12 +396,20 @@ export default function JoinPage() {
               onChange={(e) => setHcp(e.target.value)}
               placeholder="12.4"
               inputMode="decimal"
+              required
             />
+            <p style={{ ...lead, fontSize: 13, marginTop: 10 }}>
+              No official handicap? Enter your best guess. The organizer can adjust it.
+            </p>
             {error && <p role="alert" style={{ color: colors.danger, fontSize: 14, margin: "14px 0 0" }}>{error}</p>}
             <button
               type="submit"
-              disabled={busy || !name.trim()}
-              style={{ ...buttonStyle, marginTop: 24, opacity: busy || !name.trim() ? 0.6 : 1 }}
+              disabled={busy || !name.trim() || !hcp.trim()}
+              style={{
+                ...buttonStyle,
+                marginTop: 24,
+                opacity: busy || !name.trim() || !hcp.trim() ? 0.6 : 1,
+              }}
             >
               {busy ? "Joining…" : "Join event"}
             </button>
@@ -429,6 +524,7 @@ export default function JoinPage() {
           style={{ ...linkStyle, color: colors.text, fontWeight: 500 }}
           onClick={() => {
             setError(null);
+            setHcp("");
             setAddOpen(true);
           }}
         >

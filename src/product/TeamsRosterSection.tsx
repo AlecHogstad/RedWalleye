@@ -117,6 +117,26 @@ export default function TeamsRosterSection({
     }
   };
 
+  /** The organizer's correction to a handicap (players enter their own when
+   *  they join). Blank clears it; anything unreadable is left alone. */
+  const saveHandicap = async (player: EventPlayer, raw: string) => {
+    const text = raw.trim().replace(",", ".");
+    const next = text === "" ? null : Number(text);
+    if (next !== null && (!Number.isFinite(next) || next < -10 || next > 54)) {
+      setError("Handicap must be a number between -10 and 54.");
+      return;
+    }
+    if (next === (player.handicap ?? null)) return;
+    setError(null);
+    try {
+      const updated = await updateEventPlayer(player.id, { handicap: next });
+      setPlayers((prev) => (prev ?? []).map((p) => (p.id === player.id ? updated : p)));
+      onChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const remove = async (player: EventPlayer) => {
     if (
       !editable &&
@@ -230,8 +250,8 @@ export default function TeamsRosterSection({
           <span style={{ color: colors.muted, fontSize: 13 }}>{countLabel} players</span>
         </div>
         <p style={{ color: colors.muted, fontSize: 13, lineHeight: 1.5, margin: "8px 0 0" }}>
-          Add names now or just share the link. Players can add themselves or claim a
-          name you entered.
+          Add names now or just share the link. Players enter their own handicap when
+          they join; you can correct it here.
         </p>
 
         {players !== null &&
@@ -251,13 +271,32 @@ export default function TeamsRosterSection({
                   {p.name}
                 </div>
                 <div style={{ color: colors.muted, fontSize: 12, marginTop: 1 }}>
-                  {p.handicap != null ? `HCP ${p.handicap}` : "No handicap"}
-                  {p.claimed_by ? " · joined" : ""}
+                  {p.claimed_by ? "Joined" : "Not joined yet"}
                 </div>
               </div>
+              <input
+                aria-label={`Handicap for ${p.name}`}
+                key={`${p.id}:${p.handicap ?? ""}`}
+                defaultValue={p.handicap ?? ""}
+                placeholder="HCP"
+                inputMode="decimal"
+                disabled={!canRemove}
+                onBlur={(e) => void saveHandicap(p, e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                style={{
+                  ...inputStyle,
+                  width: 52,
+                  padding: "8px 0",
+                  fontSize: 14,
+                  textAlign: "right",
+                  borderBottomColor: colors.border,
+                }}
+              />
               <select
                 aria-label={`Team for ${p.name}`}
-                style={{ ...inputStyle, width: 124, padding: "8px 0", fontSize: 14, borderBottomColor: colors.border }}
+                style={{ ...inputStyle, width: 104, padding: "8px 0", fontSize: 14, borderBottomColor: colors.border }}
                 value={p.team_id ?? ""}
                 disabled={!editable}
                 onChange={(e) => void assign(p.id, e.target.value || null)}
