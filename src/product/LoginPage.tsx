@@ -1,19 +1,22 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthProvider";
 import {
   Page,
+  Screen,
+  TopBar,
   Card,
   colors,
   displayStyle,
-  serifItalicStyle,
+  headlineStyle,
   inputStyle,
   labelStyle,
   buttonStyle,
+  linkStyle,
 } from "./ui";
 
-// Organizer auth screen — the front door of the product surface, in the
-// Red Walleye club language (shared ui.tsx primitives).
+// Organizer auth screen: sign in and sign up share one form. Plain headlines
+// here: these are forms, so no italic (see the rule in ui.tsx).
 
 export default function LoginPage({ initialMode = "in" }: { initialMode?: "in" | "up" }) {
   const { configured, loading, user, signUp, signIn } = useAuth();
@@ -70,40 +73,43 @@ export default function LoginPage({ initialMode = "in" }: { initialMode?: "in" |
   };
 
   return (
-    <Page center maxWidth={400}>
-      <Link
-        to="/welcome"
-        style={{ display: "inline-block", color: colors.muted, fontSize: 13, marginBottom: 12 }}
-      >
-        ← Back
-      </Link>
-      <Card>
-        <h1 style={{ ...displayStyle, fontSize: 22, margin: "0 0 4px" }}>
-          {mode === "in" ? "Sign in" : "Create your account"}
+    <Screen>
+      <TopBar back={{ to: "/welcome", label: "Back" }} right="Tournament Pass" />
+      <div style={{ padding: "40px 24px 24px", display: "flex", flexDirection: "column", gap: 20, flex: 1 }}>
+        <h1 style={headlineStyle}>
+          {mode === "in" ? (
+            "Welcome back"
+          ) : (
+            <>
+              Create your
+              <br />
+              account
+            </>
+          )}
         </h1>
-        <p style={{ ...serifItalicStyle, color: colors.muted, fontSize: 13, margin: 0 }}>
+        <p style={{ margin: 0, color: colors.muted, fontSize: 15, lineHeight: 1.45 }}>
           {mode === "in"
-            ? "for organizers — players just use their invite link"
-            : "free — you'll set up your first event next"}
+            ? "Sign in to run your events."
+            : "Free. You'll set up your first event next."}
         </p>
 
-        <form onSubmit={submit}>
+        <form onSubmit={submit} style={{ display: "flex", flexDirection: "column" }}>
           {mode === "up" && (
             <>
-              <label style={labelStyle} htmlFor="name">Name</label>
+              <label style={{ ...labelStyle, marginTop: 0 }} htmlFor="name">Name</label>
               <input id="name" style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} placeholder="Alec" />
             </>
           )}
-          <label style={labelStyle} htmlFor="email">Email</label>
+          <label style={{ ...labelStyle, marginTop: mode === "up" ? 20 : 0 }} htmlFor="email">Email</label>
           <input id="email" style={inputStyle} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           <label style={labelStyle} htmlFor="password">Password</label>
-          <input id="password" style={inputStyle} type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+          <input id="password" style={inputStyle} type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={mode === "up" ? "At least 6 characters" : "Your password"} />
 
-          {error && <p style={{ color: colors.danger, fontSize: 13, marginTop: 12 }}>{error}</p>}
-          {notice && <p style={{ color: colors.good, fontSize: 13, marginTop: 12 }}>{notice}</p>}
+          {error && <p role="alert" style={{ color: colors.danger, fontSize: 14, margin: "14px 0 0" }}>{error}</p>}
+          {notice && <p style={{ color: colors.good, fontSize: 14, fontWeight: 500, margin: "14px 0 0" }}>{notice}</p>}
 
           <button
-            style={{ ...buttonStyle, width: "100%", marginTop: 18, opacity: busy ? 0.6 : 1 }}
+            style={{ ...buttonStyle, width: "100%", marginTop: 24, opacity: busy ? 0.6 : 1 }}
             disabled={busy}
             type="submit"
           >
@@ -117,20 +123,24 @@ export default function LoginPage({ initialMode = "in" }: { initialMode?: "in" |
             setError(null);
             setNotice(null);
           }}
-          style={{
-            marginTop: 16,
-            background: "none",
-            border: "none",
-            color: colors.muted,
-            fontSize: 13,
-            cursor: "pointer",
-            padding: 0,
-            textDecoration: "underline",
-          }}
+          style={{ ...linkStyle, alignSelf: "center" }}
         >
           {mode === "in" ? "Need an account? Create one" : "Have an account? Sign in"}
         </button>
-      </Card>
-    </Page>
+
+        <p
+          style={{
+            margin: "auto 0 0",
+            paddingTop: 16,
+            borderTop: `1px solid ${colors.border}`,
+            fontSize: 13,
+            lineHeight: 1.45,
+            color: colors.muted,
+          }}
+        >
+          Just playing? You don't need an account. Open the invite link your organizer sent.
+        </p>
+      </div>
+    </Screen>
   );
 }

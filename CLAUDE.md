@@ -132,7 +132,25 @@ tee ratings/slopes, and actual HDCP ranks.
 stored localStorage state on users' phones (fine before the trip, destructive
 during it).
 
-## Design system (vintage country-club theme)
+## Design system: two languages during the redesign
+
+**New language (product surface: front door, sign in/up, join).** Tokens live
+in `src/theme/tokens.ts` (the one source; `main.tsx` also publishes them as
+`--tp-*` CSS variables). `src/product/ui.tsx` builds the primitives on them:
+pine green lead, burgundy accent, dusty-sky inset block, paper ground; Inter
+Tight (light headlines) + Instrument Serif italic, both self-hosted via
+`@fontsource`; hairline rows instead of cards; pill buttons in sentence case.
+The italic serif has a rule, written at the top of `ui.tsx`: it marks the
+answer (result, margin, status), once per screen at most, never on forms.
+The event dashboard and events list inherit the tokens but are not yet laid
+out to the new designs. Navigation decision for the tournament screens: a
+menu button, not a bottom tab bar.
+
+**Old language (v1 tournament screens: board, rounds, scorecard, teams).**
+Still the vintage theme below, in `src/index.css`. Migrate these onto the
+tokens screen by screen; do not add new uses of the old palette.
+
+### Vintage country-club theme (v1 screens only)
 
 Inspired by retro golf-club branding (LWGC logo package / "FOUR!" social
 posts). Defined in `src/index.css`:

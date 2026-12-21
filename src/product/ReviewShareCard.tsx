@@ -83,7 +83,7 @@ export default function ReviewShareCard({
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
         <div style={{ fontSize: 15, fontWeight: 600 }}>Review &amp; share</div>
         {items && event.status === "draft" && (
-          <span style={{ ...serifItalicStyle, fontSize: 13, color: pending ? colors.orange : colors.good }}>
+          <span style={{ ...serifItalicStyle, fontSize: 13, color: pending ? colors.warm : colors.good }}>
             {pending ? `${pending} to go` : "ready to play"}
           </span>
         )}

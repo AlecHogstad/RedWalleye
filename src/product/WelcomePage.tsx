@@ -2,13 +2,13 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthProvider";
 import {
-  Page,
-  Card,
+  Screen,
+  Rings,
   colors,
-  displayStyle,
-  serifItalicStyle,
+  headlineStyle,
+  answerStyle,
+  capsStyle,
   inputStyle,
-  labelStyle,
   buttonStyle,
   ghostButtonStyle,
 } from "./ui";
@@ -25,11 +25,13 @@ export function normalizeJoinCode(raw: string): string {
   return (fromLink ? fromLink[1] : raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase();
 }
 
-const STEPS: Array<[string, string]> = [
-  ["Set it up", "Name the event, add your rounds and courses, list who's coming."],
-  ["Share one link", "Everyone taps their name to join. No accounts, no app store."],
-  ["Play", "One scorekeeper per group. Handicap strokes, matches and the leaderboard update live."],
-];
+const panelHeading = {
+  fontWeight: 300,
+  fontSize: 26,
+  lineHeight: 1.05,
+  letterSpacing: "-0.035em",
+  margin: 0,
+} as const;
 
 export default function WelcomePage() {
   const { user } = useAuth();
@@ -44,94 +46,88 @@ export default function WelcomePage() {
   };
 
   return (
-    <Page>
-      <p style={{ ...serifItalicStyle, color: colors.orange, fontSize: 15, margin: 0 }}>
-        golf trip scoring
-      </p>
-      <h1 style={{ ...displayStyle, fontSize: 32, lineHeight: 1.1, margin: "4px 0 10px" }}>
-        Run your golf trip from one link
-      </h1>
-      <p style={{ color: colors.muted, fontSize: 15, lineHeight: 1.55, margin: "0 0 20px" }}>
-        Team matches that stay fair across every handicap, scored hole by hole on
-        the course, with a leaderboard the whole group can watch.
-      </p>
-
-      <Card>
-        <div style={{ ...displayStyle, fontSize: 18 }}>Running a trip?</div>
-        <p style={{ color: colors.muted, fontSize: 14, lineHeight: 1.5, margin: "4px 0 14px" }}>
-          Create the event, then send your group the link.
-        </p>
-        {organizer ? (
-          <Link to="/app" style={{ textDecoration: "none" }}>
-            <button type="button" style={{ ...buttonStyle, width: "100%" }}>
-              Go to your events →
-            </button>
+    <Screen tone="pine">
+      <Rings cy={310} />
+      <div
+        style={{
+          position: "relative",
+          padding: "26px 24px 16px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          borderBottom: `1px solid ${colors.darkLine}`,
+        }}
+      >
+        <div style={{ ...capsStyle, fontSize: 12, letterSpacing: "0.24em" }}>Tournament Pass</div>
+        {!organizer && (
+          <Link to="/login" style={{ fontSize: 14, textDecoration: "none", color: colors.onDarkMuted }}>
+            Sign in
           </Link>
-        ) : (
-          <>
-            <Link to="/signup" style={{ textDecoration: "none" }}>
-              <button type="button" style={{ ...buttonStyle, width: "100%" }}>
-                Create an event
-              </button>
-            </Link>
-            <p style={{ fontSize: 13, color: colors.muted, margin: "12px 0 0", textAlign: "center" }}>
-              Already set one up?{" "}
-              <Link to="/login" style={{ color: colors.accent, fontWeight: 600 }}>
-                Sign in
-              </Link>
-            </p>
-          </>
         )}
-      </Card>
-
-      <div style={{ marginTop: 12 }}>
-        <Card>
-          <div style={{ ...displayStyle, fontSize: 18 }}>Playing in one?</div>
-          <p style={{ color: colors.muted, fontSize: 14, lineHeight: 1.5, margin: "4px 0 0" }}>
-            Open the link your organizer sent, or type the event code here.
-          </p>
-          <form onSubmit={join}>
-            <label style={labelStyle} htmlFor="welcome-code">
-              Event code
-            </label>
-            <div style={{ display: "flex", gap: 10 }}>
-              <input
-                id="welcome-code"
-                style={{ ...inputStyle, flex: 1, letterSpacing: "0.2em", textTransform: "uppercase" }}
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="ABC123"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-              <button
-                type="submit"
-                disabled={!clean}
-                style={{ ...ghostButtonStyle, opacity: clean ? 1 : 0.5 }}
-              >
-                Join
-              </button>
-            </div>
-          </form>
-        </Card>
       </div>
 
-      <h2 style={{ ...displayStyle, fontSize: 16, margin: "28px 0 4px" }}>How it works</h2>
-      <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
-        {STEPS.map(([title, body], i) => (
-          <li
-            key={title}
-            style={{ display: "flex", gap: 14, padding: "12px 0", borderTop: i ? `1px solid ${colors.border}` : "none" }}
-          >
-            <span style={{ ...displayStyle, fontSize: 22, color: colors.orange, width: 22 }}>{i + 1}</span>
-            <span>
-              <span style={{ display: "block", fontWeight: 600, fontSize: 15 }}>{title}</span>
-              <span style={{ display: "block", color: colors.muted, fontSize: 14, lineHeight: 1.5 }}>{body}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </Page>
+      <div style={{ position: "relative", flex: 1, padding: "56px 24px 48px", display: "flex", flexDirection: "column", gap: 22 }}>
+        <h1 style={{ ...headlineStyle, fontSize: 54, color: "#9fb3a3" }}>
+          Your trip,
+          <br />
+          scored
+          <br />
+          <span style={{ ...answerStyle, fontSize: "1.12em", color: colors.onDark }}>properly.</span>
+        </h1>
+        <p style={{ margin: 0, maxWidth: 290, fontSize: 15, lineHeight: 1.45, color: colors.onDarkMuted }}>
+          Team matches that stay fair across every handicap, scored on the course, with a
+          board the whole group can watch.
+        </p>
+      </div>
+
+      <div
+        style={{
+          position: "relative",
+          background: colors.surface,
+          color: colors.text,
+          padding: "26px 24px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 20,
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <h2 style={panelHeading}>Running a trip?</h2>
+          {organizer ? (
+            <Link to="/app" style={buttonStyle}>
+              Go to your events
+            </Link>
+          ) : (
+            <Link to="/signup" style={buttonStyle}>
+              Create an event
+            </Link>
+          )}
+        </div>
+
+        <form
+          onSubmit={join}
+          style={{ borderTop: `1px solid ${colors.border}`, paddingTop: 18, display: "flex", flexDirection: "column", gap: 10 }}
+        >
+          <label htmlFor="welcome-code" style={panelHeading}>
+            Playing in one?
+          </label>
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 14 }}>
+            <input
+              id="welcome-code"
+              style={{ ...inputStyle, flex: 1, minWidth: 0, fontSize: 20, letterSpacing: "0.04em", textTransform: "uppercase" }}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="Invite code"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+            <button type="submit" disabled={!clean} style={{ ...ghostButtonStyle, opacity: clean ? 1 : 0.5 }}>
+              Join
+            </button>
+          </div>
+        </form>
+      </div>
+    </Screen>
   );
 }

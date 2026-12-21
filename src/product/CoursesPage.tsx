@@ -80,7 +80,7 @@ export function CoursesPage() {
                     <div style={{ color: colors.text, fontSize: 15, fontWeight: 600 }}>{c.name}</div>
                     {c.location && <div style={{ color: colors.muted, fontSize: 13 }}>{c.location}</div>}
                   </div>
-                  <span style={{ ...serifItalicStyle, fontSize: 13, color: ready ? colors.good : colors.orange, whiteSpace: "nowrap" }}>
+                  <span style={{ ...serifItalicStyle, fontSize: 13, color: ready ? colors.good : colors.warm, whiteSpace: "nowrap" }}>
                     {ready ? `${tees.filter((t) => t.course_id === c.id).length} tees` : "needs scorecard"}
                   </span>
                 </div>
