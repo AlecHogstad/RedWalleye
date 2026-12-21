@@ -114,12 +114,6 @@ export default function JoinPage() {
     setError(null);
     try {
       const res = await claimSlot(code, entry.id, withPin);
-      // Once the first round has started, handicaps are locked for players
-      // (the database enforces it), so there is nothing to ask.
-      if (info?.event.status !== "draft") {
-        finish(res.player_id, entry.name, res.rejoin_pin);
-        return;
-      }
       // Prefill with what the organizer entered, if anything. Not being able
       // to read it is fine: the player types theirs either way.
       let current = "";
@@ -128,6 +122,13 @@ export default function JoinPage() {
         if (me?.handicap != null) current = String(me.handicap);
       } catch {
         current = "";
+      }
+      // Once the first round has started, an existing handicap is locked for
+      // players (the database enforces it), so there is nothing to confirm.
+      // A slot with no handicap can still be given one.
+      if (info?.event.status !== "draft" && current !== "") {
+        finish(res.player_id, entry.name, res.rejoin_pin);
+        return;
       }
       setHcp(current);
       setPinFor(null);

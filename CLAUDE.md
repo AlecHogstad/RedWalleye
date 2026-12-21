@@ -148,7 +148,9 @@ name. It is written with `updateEventPlayer` under the existing rule that a
 player may edit their own claimed slot; the organizer can correct it inline on
 the roster. Once the first round starts a player can no longer change it (a
 database trigger, migration `lock_handicap_after_tee_off`); the organizer
-still can, and the join flow skips the confirm step.
+still can, and the join flow skips the confirm step. The one exception is a
+slot that has no handicap yet: its player can still enter it once after tee-off
+(migration `allow_first_handicap_after_tee_off`), and the join flow asks for it.
 
 The organizer screens follow it too: events list (with a "Playing in" list of
 events joined as a player, `listPlayingEvents`), new-event form, and the
@@ -157,7 +159,7 @@ always available; a readiness checklist whose lines jump to the section that
 fixes them; then the editable sections). Rows in those sections carry at most
 one filled pill (`smallButtonStyle`); every other row action is a quiet text
 action (`actionStyle`), and sections are titled with `SectionTitle`. The
-course editor is only re-coloured so far.
+course list and scorecard editor (`CoursesPage.tsx`) use the same layout.
 
 **Tournament screens (board, rounds, scorecard) are on the new language too.**
 `src/index.css` keeps its old variable names (`--orange`, `--green`,

@@ -6,7 +6,9 @@
 -- 'draft' (the first Start Round flips it to 'active').
 --
 -- A late joiner who adds themselves still arrives with a handicap, because
--- add_self inserts the row; this trigger only guards updates.
+-- add_self inserts the row; this trigger only guards updates. A slot whose
+-- handicap was never filled in can still be given one (see the follow-up
+-- migration), so nobody is stuck playing off zero.
 
 create or replace function public.handicap_lock_after_tee_off()
 returns trigger
