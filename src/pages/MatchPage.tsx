@@ -401,7 +401,7 @@ export default function MatchPage() {
   );
 
   const nassauCard = !isScramble && (
-    <div className="card score-hero-nassau">
+    <div className="score-hero-nassau">
       <div
         className="row"
         style={{ gap: 8, justifyContent: "space-between", textAlign: "center" }}
@@ -428,13 +428,9 @@ export default function MatchPage() {
             : `${segValue} pt${segValue > 1 ? "s" : ""} each`;
           return (
             <div key={key} style={{ flex: 1, minWidth: 0 }}>
-              <div className="hint" style={{ margin: 0 }}>
-                {label}
-              </div>
-              <div style={{ fontWeight: 700, fontSize: 13 }}>{line}</div>
-              <div className="muted" style={{ fontSize: 11 }}>
-                {foot}
-              </div>
+              <div className="nassau-label">{label}</div>
+              <div className="nassau-line">{line}</div>
+              <div className="nassau-foot">{foot}</div>
             </div>
           );
         })}
@@ -450,22 +446,21 @@ export default function MatchPage() {
     >
       {/* Green hero: format, rules, course, hole grid, live score */}
       <section className="score-hero">
-        <h2 className="hero-title">
-          Round {roundNum}, {heroSlot}
-        </h2>
-        <p className="hero-players">{matchPlayers}</p>
-        <p className="hero-course round-meta-row">
-          <span>
-            {ctx.course.name}
-            {ctx.tee ? ` - ${ctx.tee.name} Tees` : ""}
-            {readOnly ? " · final (view only)" : ""}
-          </span>
+        <p className="caps-label">
+          Round {roundNum} · {heroSlot}
+          {readOnly ? " · final" : ""}
+        </p>
+        <h1 className="hero-players">{matchPlayers}</h1>
+        <p className="hero-course">
+          {ctx.course.name}
+          {ctx.tee ? ` · ${ctx.tee.name} tees` : ""}
+          {" · "}
           <button
             type="button"
-            className="linklike round-scoring-link hero-scoring-link"
+            className="linklike hero-scoring-link"
             onClick={() => setRulesOpen(true)}
           >
-            View Scoring Rules
+            Scoring rules
           </button>
         </p>
         {nassauCard}
@@ -475,7 +470,7 @@ export default function MatchPage() {
       <div className={`hole-head${isFieldScramble ? " hole-head-scramble" : ""}`}>
         <div className="hole-head-copy">
           <h2 className="hole-num">
-            Hole {String(hole).padStart(2, "0")}
+            Hole {hole}
             {readOnly && (
               <span className="oval">
                 <CheckFlag size={9} /> Final
@@ -484,7 +479,7 @@ export default function MatchPage() {
           </h2>
           <p className="hole-meta">
             Par {holeInfo.par}
-            {holeInfo.yards ? ` - ${holeInfo.yards} yards` : ""} - HDCP{" "}
+            {holeInfo.yards ? ` · ${holeInfo.yards} yards` : ""} · HDCP{" "}
             {holeInfo.strokeIndex}
           </p>
         </div>
@@ -501,7 +496,7 @@ export default function MatchPage() {
         {entitiesA.map(isScramble ? renderScrambleRow : renderRow)}
         {entitiesB.length > 0 && (
           <>
-            <div style={{ height: 6, background: "var(--cream)" }} />
+            <div className="side-gap" />
             {entitiesB.map(isScramble ? renderScrambleRow : renderRow)}
           </>
         )}
@@ -519,7 +514,7 @@ export default function MatchPage() {
         {!isFieldScramble && (
           <div className="nav-score">
             <div className="result" style={{ color: navScore.color }}>
-              {navScore.flag && <CheckFlag size={13} />} {navScore.result}
+              {navScore.result}
             </div>
             {navScore.sub && <div className="sub">{navScore.sub}</div>}
           </div>
@@ -734,7 +729,7 @@ export default function MatchPage() {
               className="btn ghost bottom-sheet-skip"
               onClick={() => setRulesOpen(false)}
             >
-              Got It
+              Got it
             </button>
           </div>
         </>

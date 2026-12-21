@@ -34,8 +34,8 @@ export default defineConfig(({ command }) => ({
         short_name: "Hayward Inv",
         description:
           "Team match-play scoring for the Red Walleye golf trip — live Nassau standings, scorecards, and the activity feed.",
-        theme_color: "#1e4a2b",
-        background_color: "#f4eddb",
+        theme_color: "#2b4535",
+        background_color: "#efe9d9",
         display: "standalone",
         orientation: "portrait",
         icons: [

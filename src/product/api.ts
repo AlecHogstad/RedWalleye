@@ -155,6 +155,26 @@ export async function listMyEvents(): Promise<EventRow[]> {
   return (data ?? []) as EventRow[];
 }
 
+/** Events this account plays in but does not run, newest first. RLS lets a
+ *  member read the events they have joined, so "not mine" is the whole filter. */
+export async function listPlayingEvents(): Promise<EventRow[]> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+
+  const { data: auth } = await client.auth.getUser();
+  const uid = auth.user?.id;
+  if (!uid) return [];
+
+  const { data, error } = await client
+    .from("events")
+    .select()
+    .neq("organizer_id", uid)
+    .order("created_at", { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []) as EventRow[];
+}
+
 // ---------------------------------------------------------------------------
 // Courses (global library) & rounds — the wizard's "Rounds & courses" step.
 // ---------------------------------------------------------------------------

@@ -27,7 +27,7 @@ export default function GpsDemoPage() {
   return (
     <div className="gps-demo">
       <section className="section">
-        <h2>Course GPS — prototype</h2>
+        <h1 className="headline page-title">Course GPS prototype</h1>
         <p className="hint" style={{ padding: "4px 2px 0" }}>
           A proof of concept for seeing where you are on the course. Turn on GPS,
           stand on a green, and tap <em>Mark the pin</em> — then it reads live

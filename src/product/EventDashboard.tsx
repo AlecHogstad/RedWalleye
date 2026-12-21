@@ -15,11 +15,20 @@ import type { EventPlayer, EventRow, Team, Tee } from "./types";
 import { hasScorecard } from "./courses";
 import HouseRulesSection from "./HouseRulesSection";
 import PairingsSection from "./PairingsSection";
-import ReviewShareCard from "./ReviewShareCard";
+import { InviteBlock, SetupChecklist } from "./ReviewShareCard";
 import RoundsSection from "./RoundsSection";
 import TeamsRosterSection from "./TeamsRosterSection";
 import EventDetailsCard from "./EventDetailsCard";
-import { Page, colors, displayStyle, ghostButtonStyle, StatusPill } from "./ui";
+import {
+  Screen,
+  TopBar,
+  StatusPill,
+  buttonStyle,
+  capsStyle,
+  colors,
+  ghostButtonStyle,
+  headlineStyle,
+} from "./ui";
 
 // Event dashboard — where an organizer lands after creating an event and the
 // hub the wizard's later steps hang off: details, rounds, teams & roster,
@@ -85,73 +94,99 @@ export default function EventDashboard() {
     });
   }, [summary, event]);
 
-  return (
-    <Page>
-      <Link to="/app" style={{ textDecoration: "none" }}>
-        <button type="button" style={{ ...ghostButtonStyle, marginBottom: 20 }}>
-          ← All events
-        </button>
-      </Link>
+  const draft = event?.status === "draft";
+  const toGo = readiness?.filter((i) => !i.ok).length ?? 0;
+  const pad = { padding: "0 24px" } as const;
 
-      {error && <p style={{ color: colors.danger, fontSize: 14 }}>{error}</p>}
-      {event === undefined && !error && (
-        <p style={{ color: colors.muted, fontSize: 14 }}>Loading…</p>
-      )}
-      {event === null && !error && (
-        <p style={{ color: colors.muted, fontSize: 14 }}>Event not found.</p>
-      )}
+  return (
+    <Screen>
+      <TopBar
+        back={{ to: "/app", label: "Events" }}
+        right={event ? <StatusPill status={event.status} /> : "Tournament Pass"}
+      />
+
+      <div style={{ ...pad, paddingTop: 20 }}>
+        {error && <p style={{ color: colors.danger, fontSize: 14 }}>{error}</p>}
+        {event === undefined && !error && (
+          <p style={{ color: colors.muted, fontSize: 14 }}>Loading…</p>
+        )}
+        {event === null && !error && (
+          <p style={{ color: colors.muted, fontSize: 14 }}>Event not found.</p>
+        )}
+      </div>
 
       {event && (
         <>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
-            <h1 style={{ ...displayStyle, fontSize: 24, margin: 0 }}>{event.name}</h1>
-            <StatusPill status={event.status} />
+          <header style={{ ...pad, paddingBottom: 24 }}>
+            <div style={{ ...capsStyle, color: colors.muted, marginBottom: 12 }}>
+              {draft ? "Set up event" : "Event"}
+            </div>
+            {/* The event's name: a proper name, so never italic. */}
+            <h1 style={headlineStyle}>{event.name}</h1>
+            <p style={{ color: colors.muted, fontSize: 14, lineHeight: 1.5, margin: "14px 0 0" }}>
+              {draft
+                ? readiness && toGo === 0
+                  ? "Ready to play. Everything stays editable until the first round starts."
+                  : "Come back here as often as the group chat needs. Everything stays editable until the first round starts."
+                : "Play has started, so formats and house rules are locked. Roster and pairings for rounds not yet started can still change."}
+            </p>
+          </header>
+
+          <InviteBlock event={event} />
+
+          <div style={{ ...pad, paddingTop: 24, paddingBottom: 8 }}>
+            <div style={{ ...capsStyle, color: colors.muted, marginBottom: 12 }}>
+              {readiness == null
+                ? "Checklist"
+                : toGo === 0
+                  ? "Checklist: all set"
+                  : `Checklist: ${toGo} to go`}
+            </div>
+            <SetupChecklist items={readiness} />
+            <Link
+              to={`/e/${event.id}`}
+              style={{ ...(draft ? ghostButtonStyle : buttonStyle), width: "100%", marginTop: 20 }}
+            >
+              {draft ? "Preview the scoring view" : "Open the board"}
+            </Link>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <EventDetailsCard
-            event={event}
-            editable={event.status === "draft"}
-            onSaved={setEvent}
-          />
+          <div style={{ ...pad, paddingTop: 20, paddingBottom: 40 }}>
+            <EventDetailsCard event={event} editable={draft} onSaved={setEvent} />
 
-          <ReviewShareCard event={event} items={readiness} />
+            <div id="setup-rounds" style={{ scrollMarginTop: 12 }}>
+              <RoundsSection
+                eventId={event.id}
+                editable={draft}
+                onChanged={refresh}
+                onLifecycle={() => {
+                  void getEventById(event.id).then((ev) => ev && setEvent(ev));
+                }}
+              />
+            </div>
 
-          <RoundsSection
-            eventId={event.id}
-            editable={event.status === "draft"}
-            onChanged={refresh}
-            onLifecycle={() => {
-              void getEventById(event.id).then((ev) => ev && setEvent(ev));
-            }}
-          />
+            {summary && (
+              <HouseRulesSection eventId={event.id} rounds={summary.rounds} editable={draft} />
+            )}
 
-          {summary && (
-            <HouseRulesSection
-              eventId={event.id}
-              rounds={summary.rounds}
-              editable={event.status === "draft"}
-            />
-          )}
+            <div id="setup-teams" style={{ scrollMarginTop: 12 }}>
+              <TeamsRosterSection event={event} editable={draft} onChanged={refresh} />
+            </div>
 
-          <TeamsRosterSection
-            event={event}
-            editable={event.status === "draft"}
-            onChanged={refresh}
-          />
-
-          {summary && (
-            <PairingsSection
-              eventId={event.id}
-              rounds={summary.rounds}
-              teams={summary.teams}
-              players={summary.players}
-              onChanged={refresh}
-            />
-          )}
+            {summary && (
+              <div id="setup-pairings" style={{ scrollMarginTop: 12 }}>
+                <PairingsSection
+                  eventId={event.id}
+                  rounds={summary.rounds}
+                  teams={summary.teams}
+                  players={summary.players}
+                  onChanged={refresh}
+                />
+              </div>
+            )}
           </div>
         </>
       )}
-    </Page>
+    </Screen>
   );
 }

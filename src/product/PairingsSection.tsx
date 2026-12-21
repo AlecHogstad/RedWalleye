@@ -5,7 +5,7 @@ import type { Format } from "../types";
 import { updateRoundMatches, type RoundWithGame } from "./api";
 import { pairingStatus, randomPairings } from "./pairings";
 import type { EventPlayer, RoundMatch, Team } from "./types";
-import { Card, colors, serifItalicStyle, buttonStyle, ghostButtonStyle } from "./ui";
+import { Card, colors, SectionTitle, actionStyle, smallButtonStyle } from "./ui";
 
 // Match pairings (spec §7) — per round, for the two-team head-to-head formats.
 // "Random" shuffles each team into the round's match slots; re-roll until it
@@ -79,18 +79,18 @@ export default function PairingsSection({
   return (
     <Card>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>Pairings</div>
+        <SectionTitle>Pairings</SectionTitle>
         <Link
           to={`/e/${eventId}`}
-          style={{ ...serifItalicStyle, fontSize: 13, color: colors.accent }}
+          style={{ ...actionStyle, padding: 0, fontWeight: 400, fontSize: 13, color: colors.muted }}
         >
-          edit seat by seat →
+          Edit seat by seat
         </Link>
       </div>
 
       {configured.length === 0 && (
         <p style={{ color: colors.muted, fontSize: 14, lineHeight: 1.6, margin: "10px 0 0" }}>
-          Set up a round's course and format first — pairings are drawn per round.
+          Set up a round's course and format first. Pairings are drawn per round.
         </p>
       )}
       {configured.length > 0 && !canPair && (
@@ -117,7 +117,7 @@ export default function PairingsSection({
           <div key={round.id} style={{ borderTop: `1px solid ${colors.border}`, marginTop: 12, paddingTop: 12 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
               <div>
-                <div style={{ fontSize: 14, fontWeight: 600 }}>
+                <div style={{ fontSize: 17, fontWeight: 500, letterSpacing: "-0.01em" }}>
                   Round {number}
                   {p ? ` · ${p.labels.long}` : ""}
                 </div>
@@ -141,11 +141,8 @@ export default function PairingsSection({
                   disabled={busy !== null}
                   onClick={() => void roll(round.id, seats, !status.unset)}
                   style={{
-                    ...(status.unset ? buttonStyle : ghostButtonStyle),
-                    padding: status.unset ? "9px 14px" : ghostButtonStyle.padding,
-                    fontSize: 12,
+                    ...(status.unset ? smallButtonStyle : actionStyle),
                     opacity: busy !== null ? 0.6 : 1,
-                    whiteSpace: "nowrap",
                   }}
                 >
                   {busy === round.id ? "Drawing…" : status.unset ? "Random pairings" : "Re-roll"}
@@ -162,8 +159,8 @@ export default function PairingsSection({
                     gridTemplateColumns: "1fr auto 1fr",
                     gap: 8,
                     alignItems: "center",
-                    padding: "8px 0 0",
-                    fontSize: 13,
+                    padding: "10px 0 0",
+                    fontSize: 14,
                   }}
                 >
                   <div>
@@ -173,7 +170,7 @@ export default function PairingsSection({
                       </div>
                     ))}
                   </div>
-                  <span style={{ ...serifItalicStyle, color: colors.muted }}>vs</span>
+                  <span style={{ color: colors.muted, fontSize: 12 }}>vs</span>
                   <div style={{ textAlign: "right" }}>
                     {sideLabel(m.sideB, seats).map((n, i) => (
                       <div key={i} style={{ color: n === "Open seat" ? colors.muted : colors.text }}>

@@ -78,10 +78,10 @@ export default function SettingsPlayersPage() {
   return (
     <>
       <div className="section" style={{ paddingBottom: 0 }}>
-        <Link className="badge" to="/settings">
+        <Link className="back-link" to="/settings">
           ← Settings
         </Link>
-        <h2 style={{ marginTop: 10 }}>Players</h2>
+        <h1 className="headline page-title">Players</h1>
         <p className="hint" style={{ padding: "0 2px 8px" }}>
           Add, rename, and set handicaps for every golfer. Captains assign
           players to teams in the{" "}

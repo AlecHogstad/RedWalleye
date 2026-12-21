@@ -12,7 +12,7 @@ import {
 } from "./api";
 import { hasScorecard, teeIsComplete } from "./courses";
 import type { Course, Tee, TeeHole } from "./types";
-import { Page, Card, colors, displayStyle, serifItalicStyle, inputStyle, labelStyle, buttonStyle, ghostButtonStyle } from "./ui";
+import { Screen, TopBar, SectionTitle, colors, capsStyle, headlineStyle, inputStyle, labelStyle, buttonStyle, actionStyle } from "./ui";
 
 // The shared course library (the manual end of O-96). Any signed-in organizer
 // can add a course by name; a course only scores properly once it has a
@@ -58,51 +58,64 @@ export function CoursesPage() {
   };
 
   return (
-    <Page>
-      <Link to="/app" style={{ textDecoration: "none" }}>
-        <button type="button" style={{ ...ghostButtonStyle, marginBottom: 20 }}>← All events</button>
-      </Link>
-      <h1 style={{ ...displayStyle, fontSize: 24, margin: "0 0 6px" }}>Courses</h1>
-      <p style={{ color: colors.muted, fontSize: 13, lineHeight: 1.5, margin: "0 0 16px" }}>
-        Shared by every event. A course needs a scorecard before handicap strokes land on the
-        right holes.
-      </p>
+    <Screen>
+      <TopBar back={{ to: "/app", label: "All events" }} right="Tournament Pass" />
+      <div style={{ padding: "20px 24px 40px" }}>
+        <h1 style={headlineStyle}>Courses</h1>
+        <p style={{ color: colors.muted, fontSize: 14, lineHeight: 1.5, margin: "12px 0 28px" }}>
+          Shared by every event. A course needs a scorecard before handicap strokes land on the
+          right holes.
+        </p>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {courses === null && !error && <p style={{ color: colors.muted, fontSize: 14 }}>Loading…</p>}
-        {courses?.map((c) => {
-          const ready = hasScorecard(tees, c.id);
-          return (
-            <Link key={c.id} to={`/app/courses/${c.id}`} style={{ textDecoration: "none" }}>
-              <Card>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ color: colors.text, fontSize: 15, fontWeight: 600 }}>{c.name}</div>
-                    {c.location && <div style={{ color: colors.muted, fontSize: 13 }}>{c.location}</div>}
-                  </div>
-                  <span style={{ ...serifItalicStyle, fontSize: 13, color: ready ? colors.good : colors.orange, whiteSpace: "nowrap" }}>
-                    {ready ? `${tees.filter((t) => t.course_id === c.id).length} tees` : "needs scorecard"}
+        {courses !== null && courses.length > 0 && (
+          <div style={{ borderBottom: `1px solid ${colors.border}` }}>
+            {courses.map((c) => {
+              const ready = hasScorecard(tees, c.id);
+              const count = tees.filter((t) => t.course_id === c.id).length;
+              return (
+                <Link
+                  key={c.id}
+                  to={`/app/courses/${c.id}`}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    padding: "16px 0",
+                    borderTop: `1px solid ${colors.border}`,
+                    textDecoration: "none",
+                    color: colors.text,
+                  }}
+                >
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 20, fontWeight: 400, letterSpacing: "-0.02em" }}>{c.name}</span>
+                    {c.location && <span style={{ display: "block", color: colors.muted, fontSize: 13, marginTop: 2 }}>{c.location}</span>}
                   </span>
-                </div>
-              </Card>
-            </Link>
-          );
-        })}
+                  <span style={{ ...capsStyle, color: ready ? colors.muted : colors.warm, whiteSpace: "nowrap" }}>
+                    {ready ? `${count} ${count === 1 ? "tee" : "tees"}` : "Needs scorecard"}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
 
-        <Card>
-          <form onSubmit={add}>
-            <label style={{ ...labelStyle, marginTop: 0 }} htmlFor="course-name">Add a course</label>
-            <div style={{ display: "flex", gap: 10 }}>
-              <input id="course-name" style={{ ...inputStyle, flex: 1 }} value={name} onChange={(e) => setName(e.target.value)} placeholder="Course name" />
-              <button type="submit" disabled={busy || !name.trim()} style={{ ...buttonStyle, opacity: busy || !name.trim() ? 0.6 : 1 }}>
-                Add
-              </button>
-            </div>
-          </form>
-        </Card>
+        <form onSubmit={add} style={{ marginTop: 36 }}>
+          <SectionTitle>Add a course</SectionTitle>
+          <label htmlFor="course-name" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+            Course name
+          </label>
+          <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+            <input id="course-name" style={{ ...inputStyle, flex: 1 }} value={name} onChange={(e) => setName(e.target.value)} placeholder="Course name" />
+            <button type="submit" disabled={busy || !name.trim()} style={{ ...buttonStyle, opacity: busy || !name.trim() ? 0.6 : 1 }}>
+              Add
+            </button>
+          </div>
+        </form>
         {error && <p style={{ color: colors.danger, fontSize: 13 }}>{error}</p>}
       </div>
-    </Page>
+    </Screen>
   );
 }
 
@@ -135,7 +148,7 @@ export function scorecardProblems(holes: HoleDraft[], tees: Pick<TeeDraft, "name
   } else if (new Set(sis).size !== 18) {
     const seen = new Set<number>();
     const dup = sis.find((s) => (seen.has(s as number) ? true : (seen.add(s as number), false)));
-    out.push(`Handicap rank ${dup} is used more than once — each of 1–18 appears exactly once.`);
+    out.push(`Handicap rank ${dup} is used more than once. Each of 1 to 18 appears exactly once.`);
   }
   if (tees.length === 0) out.push("Add at least one tee set.");
   for (const t of tees) {
@@ -259,106 +272,118 @@ export function CourseEditorPage() {
   const cell: React.CSSProperties = { ...inputStyle, padding: "8px 6px", textAlign: "center", fontSize: 15 };
   const foreign = tees.some((t) => t.id && !t.mine);
 
+  const sectionStyle: React.CSSProperties = { borderTop: `1px solid ${colors.border}`, padding: "24px 0 28px" };
+  const sectionHead: React.CSSProperties = { display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 };
+  const noteStyle: React.CSSProperties = { color: colors.muted, fontSize: 13, lineHeight: 1.5 };
+  const rowLabel: React.CSSProperties = { ...capsStyle, fontSize: 10, color: colors.muted };
+
   return (
-    <Page maxWidth={560}>
-      <Link to="/app/courses" style={{ textDecoration: "none" }}>
-        <button type="button" style={{ ...ghostButtonStyle, marginBottom: 20 }}>← Courses</button>
-      </Link>
-      {course === undefined && !error && <p style={{ color: colors.muted, fontSize: 14 }}>Loading…</p>}
-      {course === null && <p style={{ color: colors.muted, fontSize: 14 }}>Course not found.</p>}
+    <Screen>
+      <TopBar back={{ to: "/app/courses", label: "Courses" }} right="Scorecard" />
+      <div style={{ padding: "20px 24px 40px" }}>
+        {course === undefined && !error && <p style={{ color: colors.muted, fontSize: 14 }}>Loading…</p>}
+        {course === undefined && error && <p style={{ color: colors.danger, fontSize: 13 }}>{error}</p>}
+        {course === null && <h1 style={headlineStyle}>Course not found</h1>}
 
-      {course && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <Card>
-            <label style={{ ...labelStyle, marginTop: 0 }} htmlFor="c-name">Course name</label>
-            <input id="c-name" style={inputStyle} value={name} disabled={course.created_by !== uid} onChange={(e) => { touch(); setName(e.target.value); }} />
-            <label style={labelStyle} htmlFor="c-loc">Location</label>
-            <input id="c-loc" style={inputStyle} value={location} disabled={course.created_by !== uid} placeholder="Hayward, WI" onChange={(e) => { touch(); setLocation(e.target.value); }} />
-            {course.created_by !== uid && (
-              <p style={{ color: colors.muted, fontSize: 12, margin: "8px 0 0" }}>
-                Added by someone else — you can add tee sets, but not rename it.
-              </p>
-            )}
-          </Card>
+        {course && (
+          <>
+            <h1 style={{ ...headlineStyle, marginBottom: 28 }}>{name.trim() || "Untitled course"}</h1>
 
-          <Card>
-            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-              <div style={{ fontSize: 15, fontWeight: 600 }}>Tee sets</div>
-              <span style={{ ...serifItalicStyle, fontSize: 13, color: colors.muted }}>from the scorecard</span>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr 1fr 1fr auto", gap: 6, marginTop: 10, alignItems: "center" }}>
-              {["Name", "Yards", "Rating", "Slope", ""].map((h) => (
-                <div key={h} style={{ ...labelStyle, margin: 0 }}>{h}</div>
-              ))}
-              {tees.map((t) => {
-                const locked = Boolean(t.id) && !t.mine;
-                return [
-                  <input key={`${t.key}n`} aria-label="Tee name" style={{ ...cell, textAlign: "left", paddingLeft: 10 }} value={t.name} disabled={locked} onChange={(e) => setTee(t.key, { name: e.target.value })} placeholder="Blue" />,
-                  <input key={`${t.key}y`} aria-label={`${t.name || "Tee"} yards`} style={cell} inputMode="numeric" value={t.yardage} disabled={locked} onChange={(e) => setTee(t.key, { yardage: e.target.value })} />,
-                  <input key={`${t.key}r`} aria-label={`${t.name || "Tee"} rating`} style={cell} inputMode="decimal" value={t.rating} disabled={locked} onChange={(e) => setTee(t.key, { rating: e.target.value })} placeholder="71.3" />,
-                  <input key={`${t.key}s`} aria-label={`${t.name || "Tee"} slope`} style={cell} inputMode="numeric" value={t.slope} disabled={locked} onChange={(e) => setTee(t.key, { slope: e.target.value })} placeholder="125" />,
-                  <button key={`${t.key}x`} type="button" aria-label={`Remove ${t.name || "tee"}`} disabled={locked} style={{ ...ghostButtonStyle, padding: "6px 10px", color: colors.danger, opacity: locked ? 0.3 : 1 }}
-                    onClick={() => { touch(); if (t.id) setRemoved((r) => [...r, t.id as string]); setTees((prev) => prev.filter((x) => x.key !== t.key)); }}>
-                    ✕
-                  </button>,
-                ];
-              })}
-            </div>
-            <button type="button" style={{ ...ghostButtonStyle, fontSize: 12, marginTop: 12 }}
-              onClick={() => { touch(); setTees((prev) => [...prev, { key: `new-${Date.now()}-${prev.length}`, id: null, mine: true, name: "", yardage: "", rating: "", slope: "", yards: {} }]); }}>
-              + Add tee set
-            </button>
-            {foreign && (
-              <p style={{ color: colors.muted, fontSize: 12, margin: "10px 0 0" }}>
-                Greyed-out tee sets were added by someone else and stay as they are.
-              </p>
-            )}
-          </Card>
+            <section style={sectionStyle}>
+              <label style={{ ...labelStyle, marginTop: 0 }} htmlFor="c-name">Course name</label>
+              <input id="c-name" style={inputStyle} value={name} disabled={course.created_by !== uid} onChange={(e) => { touch(); setName(e.target.value); }} />
+              <label style={labelStyle} htmlFor="c-loc">Location</label>
+              <input id="c-loc" style={inputStyle} value={location} disabled={course.created_by !== uid} placeholder="Hayward, WI" onChange={(e) => { touch(); setLocation(e.target.value); }} />
+              {course.created_by !== uid && (
+                <p style={{ ...noteStyle, margin: "10px 0 0" }}>
+                  Added by someone else. You can add tee sets, but not rename it.
+                </p>
+              )}
+            </section>
 
-          <Card>
-            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-              <div style={{ fontSize: 15, fontWeight: 600 }}>Holes</div>
-              <span style={{ ...serifItalicStyle, fontSize: 13, color: colors.muted }}>par {par}</span>
-            </div>
-            <p style={{ color: colors.muted, fontSize: 13, lineHeight: 1.5, margin: "6px 0 10px" }}>
-              HDCP is the handicap row on the card: 1 is the hardest hole, 18 the easiest.
-            </p>
-            {[0, 9].map((start) => (
-              <div key={start} style={{ display: "grid", gridTemplateColumns: "auto repeat(9, 1fr)", gap: 4, alignItems: "center", marginBottom: 12 }}>
-                <div style={{ ...labelStyle, margin: 0 }}>Hole</div>
-                {holes.slice(start, start + 9).map((_, i) => (
-                  <div key={i} style={{ ...displayStyle, textAlign: "center", fontSize: 14 }}>{start + i + 1}</div>
-                ))}
-                <div style={{ ...labelStyle, margin: 0 }}>Par</div>
-                {holes.slice(start, start + 9).map((h, i) => (
-                  <input key={i} aria-label={`Hole ${start + i + 1} par`} style={{ ...cell, padding: "8px 2px" }} inputMode="numeric" maxLength={1} value={h.par} onChange={(e) => setHole(start + i, { par: e.target.value })} />
-                ))}
-                <div style={{ ...labelStyle, margin: 0 }}>HDCP</div>
-                {holes.slice(start, start + 9).map((h, i) => (
-                  <input key={i} aria-label={`Hole ${start + i + 1} handicap rank`} style={{ ...cell, padding: "8px 2px" }} inputMode="numeric" maxLength={2} value={h.si} onChange={(e) => setHole(start + i, { si: e.target.value })} />
-                ))}
+            <section style={sectionStyle}>
+              <div style={sectionHead}>
+                <SectionTitle>Tee sets</SectionTitle>
+                <span style={noteStyle}>From the scorecard</span>
               </div>
-            ))}
-          </Card>
+              <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr 1fr 1fr auto", gap: 6, marginTop: 16, alignItems: "center" }}>
+                {["Name", "Yards", "Rating", "Slope", ""].map((h) => (
+                  <div key={h} style={rowLabel}>{h}</div>
+                ))}
+                {tees.map((t) => {
+                  const locked = Boolean(t.id) && !t.mine;
+                  return [
+                    <input key={`${t.key}n`} aria-label="Tee name" style={{ ...cell, textAlign: "left", paddingLeft: 10 }} value={t.name} disabled={locked} onChange={(e) => setTee(t.key, { name: e.target.value })} placeholder="Blue" />,
+                    <input key={`${t.key}y`} aria-label={`${t.name || "Tee"} yards`} style={cell} inputMode="numeric" value={t.yardage} disabled={locked} onChange={(e) => setTee(t.key, { yardage: e.target.value })} />,
+                    <input key={`${t.key}r`} aria-label={`${t.name || "Tee"} rating`} style={cell} inputMode="decimal" value={t.rating} disabled={locked} onChange={(e) => setTee(t.key, { rating: e.target.value })} placeholder="71.3" />,
+                    <input key={`${t.key}s`} aria-label={`${t.name || "Tee"} slope`} style={cell} inputMode="numeric" value={t.slope} disabled={locked} onChange={(e) => setTee(t.key, { slope: e.target.value })} placeholder="125" />,
+                    <button key={`${t.key}x`} type="button" aria-label={`Remove ${t.name || "tee"}`} disabled={locked}
+                      style={{ background: "none", border: "none", padding: "8px 0 8px 8px", fontSize: 15, cursor: locked ? "default" : "pointer", color: colors.muted, opacity: locked ? 0.3 : 1 }}
+                      onClick={() => { touch(); if (t.id) setRemoved((r) => [...r, t.id as string]); setTees((prev) => prev.filter((x) => x.key !== t.key)); }}>
+                      ✕
+                    </button>,
+                  ];
+                })}
+              </div>
+              <button type="button" style={{ ...actionStyle, padding: "14px 0 0" }}
+                onClick={() => { touch(); setTees((prev) => [...prev, { key: `new-${Date.now()}-${prev.length}`, id: null, mine: true, name: "", yardage: "", rating: "", slope: "", yards: {} }]); }}>
+                Add tee set
+              </button>
+              {foreign && (
+                <p style={{ ...noteStyle, margin: "12px 0 0" }}>
+                  Greyed-out tee sets were added by someone else and stay as they are.
+                </p>
+              )}
+            </section>
 
-          <Card>
-            {problems.length > 0 ? (
-              <ul style={{ margin: 0, paddingLeft: 18, color: colors.muted, fontSize: 13, lineHeight: 1.6 }}>
-                {problems.map((p) => <li key={p}>{p}</li>)}
-              </ul>
-            ) : (
-              <p style={{ margin: 0, color: colors.good, fontSize: 13 }}>
-                {saved ? "Saved — this course is ready to score." : "Scorecard looks complete."}
+            <section style={sectionStyle}>
+              <div style={sectionHead}>
+                <SectionTitle>Holes</SectionTitle>
+                <span style={noteStyle}>Par {par}</span>
+              </div>
+              <p style={{ ...noteStyle, margin: "10px 0 16px" }}>
+                HDCP is the handicap row on the card: 1 is the hardest hole, 18 the easiest.
               </p>
-            )}
-            <button type="button" onClick={() => void save()} disabled={busy || problems.length > 0}
-              style={{ ...buttonStyle, width: "100%", marginTop: 14, opacity: busy || problems.length > 0 ? 0.6 : 1 }}>
-              {busy ? "Saving…" : "Save scorecard"}
-            </button>
-            {error && <p style={{ color: colors.danger, fontSize: 13, margin: "10px 0 0" }}>{error}</p>}
-          </Card>
-        </div>
-      )}
-    </Page>
+              {[0, 9].map((start) => (
+                <div key={start} style={{ display: "grid", gridTemplateColumns: "auto repeat(9, 1fr)", gap: 4, alignItems: "center", marginBottom: 16 }}>
+                  <div style={rowLabel}>Hole</div>
+                  {holes.slice(start, start + 9).map((_, i) => (
+                    <div key={i} style={{ textAlign: "center", fontSize: 14, color: colors.muted }}>{start + i + 1}</div>
+                  ))}
+                  <div style={rowLabel}>Par</div>
+                  {holes.slice(start, start + 9).map((h, i) => (
+                    <input key={i} aria-label={`Hole ${start + i + 1} par`} style={{ ...cell, padding: "8px 2px" }} inputMode="numeric" maxLength={1} value={h.par} onChange={(e) => setHole(start + i, { par: e.target.value })} />
+                  ))}
+                  <div style={rowLabel}>HDCP</div>
+                  {holes.slice(start, start + 9).map((h, i) => (
+                    <input key={i} aria-label={`Hole ${start + i + 1} handicap rank`} style={{ ...cell, padding: "8px 2px" }} inputMode="numeric" maxLength={2} value={h.si} onChange={(e) => setHole(start + i, { si: e.target.value })} />
+                  ))}
+                </div>
+              ))}
+            </section>
+
+            <section style={{ ...sectionStyle, paddingBottom: 0 }}>
+              {problems.length > 0 ? (
+                <>
+                  <SectionTitle>Still to fix</SectionTitle>
+                  <ul style={{ margin: "12px 0 0", paddingLeft: 18, color: colors.text, fontSize: 14, lineHeight: 1.6 }}>
+                    {problems.map((p) => <li key={p}>{p}</li>)}
+                  </ul>
+                </>
+              ) : (
+                <p style={{ margin: 0, color: colors.good, fontSize: 14 }}>
+                  {saved ? "Saved. This course is ready to score." : "Scorecard looks complete."}
+                </p>
+              )}
+              <button type="button" onClick={() => void save()} disabled={busy || problems.length > 0}
+                style={{ ...buttonStyle, width: "100%", marginTop: 20, opacity: busy || problems.length > 0 ? 0.6 : 1 }}>
+                {busy ? "Saving…" : "Save scorecard"}
+              </button>
+              {error && <p style={{ color: colors.danger, fontSize: 13, margin: "10px 0 0" }}>{error}</p>}
+            </section>
+          </>
+        )}
+      </div>
+    </Screen>
   );
 }

@@ -10,7 +10,7 @@ import {
   reinstateEventPlayer,
 } from "./api";
 import type { EventPlayer, EventRow, Team } from "./types";
-import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle } from "./ui";
+import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle, SectionTitle, actionStyle, smallButtonStyle } from "./ui";
 
 // Wizard step 3 — Teams & roster on the event dashboard. Two captain teams
 // (the engine is 2-team head-to-head; individual/N-team modes arrive with the
@@ -117,11 +117,31 @@ export default function TeamsRosterSection({
     }
   };
 
+  /** The organizer's correction to a handicap (players enter their own when
+   *  they join). Blank clears it; anything unreadable is left alone. */
+  const saveHandicap = async (player: EventPlayer, raw: string) => {
+    const text = raw.trim().replace(",", ".");
+    const next = text === "" ? null : Number(text);
+    if (next !== null && (!Number.isFinite(next) || next < -10 || next > 54)) {
+      setError("Handicap must be a number between -10 and 54.");
+      return;
+    }
+    if (next === (player.handicap ?? null)) return;
+    setError(null);
+    try {
+      const updated = await updateEventPlayer(player.id, { handicap: next });
+      setPlayers((prev) => (prev ?? []).map((p) => (p.id === player.id ? updated : p)));
+      onChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const remove = async (player: EventPlayer) => {
     if (
       !editable &&
       !window.confirm(
-        `Remove ${player.name}? If they've entered scores they'll be withdrawn instead — scores are kept and you can reinstate them.`,
+        `Remove ${player.name}? If they've entered scores they'll be withdrawn instead: scores are kept and you can reinstate them.`,
       )
     ) {
       return;
@@ -162,7 +182,7 @@ export default function TeamsRosterSection({
   return (
     <>
       <Card>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>Teams</div>
+        <SectionTitle>Teams</SectionTitle>
         {teams === null && !error && (
           <p style={{ color: colors.muted, fontSize: 14, margin: "10px 0 0" }}>Loading…</p>
         )}
@@ -191,7 +211,7 @@ export default function TeamsRosterSection({
                   autoFocus
                   required
                 />
-                <button type="submit" disabled={busy} style={{ ...buttonStyle, padding: "8px 14px" }}>
+                <button type="submit" disabled={busy} style={smallButtonStyle}>
                   Save
                 </button>
                 <button type="button" style={ghostButtonStyle} onClick={() => setEditingTeam(null)}>
@@ -200,7 +220,7 @@ export default function TeamsRosterSection({
               </form>
             ) : (
               <>
-                <div style={{ fontSize: 14 }}>
+                <div style={{ fontSize: 16, fontWeight: 500 }}>
                   {team.name}{" "}
                   <span style={{ color: colors.muted, fontSize: 13 }}>
                     · {active.filter((p) => p.team_id === team.id).length} players
@@ -209,7 +229,7 @@ export default function TeamsRosterSection({
                 {editable && (
                   <button
                     type="button"
-                    style={{ ...ghostButtonStyle, fontSize: 12 }}
+                    style={actionStyle}
                     onClick={() => {
                       setEditingTeam(team.id);
                       setTeamName(team.name);
@@ -226,12 +246,12 @@ export default function TeamsRosterSection({
 
       <Card>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-          <div style={{ fontSize: 15, fontWeight: 600 }}>Roster</div>
+          <SectionTitle>Roster</SectionTitle>
           <span style={{ color: colors.muted, fontSize: 13 }}>{countLabel} players</span>
         </div>
         <p style={{ color: colors.muted, fontSize: 13, lineHeight: 1.5, margin: "8px 0 0" }}>
-          Add names now or just share the link — players can add themselves and claim a
-          pre-entered name.
+          Add names now or just share the link. Players enter their own handicap when
+          they join; you can correct it here.
         </p>
 
         {players !== null &&
@@ -247,17 +267,36 @@ export default function TeamsRosterSection({
               }}
             >
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis" }}>
+                <div style={{ fontSize: 16, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis" }}>
                   {p.name}
                 </div>
                 <div style={{ color: colors.muted, fontSize: 12, marginTop: 1 }}>
-                  {p.handicap != null ? `HCP ${p.handicap}` : "No handicap"}
-                  {p.claimed_by ? " · joined" : ""}
+                  {p.claimed_by ? "Joined" : "Not joined yet"}
                 </div>
               </div>
+              <input
+                aria-label={`Handicap for ${p.name}`}
+                key={`${p.id}:${p.handicap ?? ""}`}
+                defaultValue={p.handicap ?? ""}
+                placeholder="HCP"
+                inputMode="decimal"
+                disabled={!canRemove}
+                onBlur={(e) => void saveHandicap(p, e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                style={{
+                  ...inputStyle,
+                  width: 52,
+                  padding: "8px 0",
+                  fontSize: 14,
+                  textAlign: "right",
+                  borderBottomColor: colors.border,
+                }}
+              />
               <select
                 aria-label={`Team for ${p.name}`}
-                style={{ ...inputStyle, width: 130, padding: "8px 10px", fontSize: 13 }}
+                style={{ ...inputStyle, width: 104, padding: "8px 0", fontSize: 14, borderBottomColor: colors.border }}
                 value={p.team_id ?? ""}
                 disabled={!editable}
                 onChange={(e) => void assign(p.id, e.target.value || null)}
@@ -273,7 +312,7 @@ export default function TeamsRosterSection({
                 <button
                   type="button"
                   onClick={() => void remove(p)}
-                  style={{ ...ghostButtonStyle, fontSize: 12, color: colors.danger }}
+                  style={{ ...actionStyle, color: colors.danger }}
                 >
                   Remove
                 </button>
@@ -300,7 +339,7 @@ export default function TeamsRosterSection({
               <button
                 type="button"
                 onClick={() => void reinstate(p.id)}
-                style={{ ...ghostButtonStyle, fontSize: 12 }}
+                style={actionStyle}
               >
                 Reinstate
               </button>

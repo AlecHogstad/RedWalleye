@@ -1,55 +1,94 @@
 import type { CSSProperties, ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { palette, fonts } from "../theme/tokens";
 
-// Product surface styling — the Red Walleye vintage country-club language
-// (same tokens as src/index.css): cream paper, ink, forest green + burnt
-// orange, oval outline badges, pill buttons, Alfa Slab One display type.
-// The fonts are already self-hosted app-wide via @fontsource (main.tsx).
+// Product surface styling. Values come from src/theme/tokens.ts.
+//
+// The language: light grotesk headlines, hairline rows instead of cards, one
+// colour moment per screen, pill buttons in sentence case.
+//
+// The italic serif (`answerStyle`) has a rule:
+//   1. It marks the answer — the result, margin or status the screen exists
+//      to tell you ("by three", "not found", the player's name on "You're in").
+//   2. One per screen at most, at headline size only.
+//   3. Screens where you do something (forms, lists, settings) stay plain.
+//   4. Never inside a proper name such as the event title.
+//   5. One brand exception: the promise on the front door.
 
 export const colors = {
-  bg: "#f4eddb", // cream paper
-  surface: "#fbf7ea", // cream card
-  surface2: "#f4eddb",
-  border: "#ddd3b8", // line
-  text: "#26301f", // ink
-  muted: "#635d47",
-  accent: "#1e4a2b", // forest green — primary actions
-  orange: "#de4f2c", // burnt orange — live / danger / emphasis
-  danger: "#de4f2c",
-  good: "#2e6b3e", // bright green
+  bg: palette.paper,
+  surface: palette.cream,
+  surface2: palette.paper,
+  border: palette.line,
+  text: palette.ink,
+  muted: palette.muted,
+  accent: palette.pine, // lead colour
+  warm: palette.burgundy, // live / emphasis
+  danger: palette.burgundy,
+  good: palette.pine,
+  sky: palette.sky,
+  skyMuted: palette.skyMuted,
+  sand: palette.sand,
+  onDark: palette.cream,
+  onDarkMuted: palette.pineMuted,
+  darkLine: palette.pineLine,
 };
 
-/** Display face for headings, scores, hole numbers (Alfa Slab One). */
+/** Small headings inside a screen (section titles, card titles). */
 export const displayStyle: CSSProperties = {
-  fontFamily: '"Alfa Slab One", "Rockwell", "Courier New", serif',
-  fontWeight: 400,
-  letterSpacing: "0.01em",
+  fontFamily: fonts.sans,
+  fontWeight: 500,
+  letterSpacing: "-0.015em",
 };
 
-/** Fraunces italic — the "thru 7" / hint accent voice. */
-export const serifItalicStyle: CSSProperties = {
-  fontFamily: '"Fraunces", Georgia, serif',
+/** The big light headline — one per screen. */
+export const headlineStyle: CSSProperties = {
+  fontFamily: fonts.sans,
+  fontWeight: 300,
+  fontSize: 44,
+  lineHeight: 0.98,
+  letterSpacing: "-0.045em",
+  margin: 0,
+};
+
+/** The italic serif. See the rule at the top of this file before using it. */
+export const answerStyle: CSSProperties = {
+  fontFamily: fonts.serif,
   fontStyle: "italic",
+  fontWeight: 400,
+  fontSize: "1.08em",
+  letterSpacing: "-0.01em",
+};
+
+/** Legacy hint voice. Now plain: hints are not "the answer". */
+export const serifItalicStyle: CSSProperties = {};
+
+/** Spaced capitals for section labels and the wordmark. */
+export const capsStyle: CSSProperties = {
+  fontSize: 11,
+  fontWeight: 500,
+  textTransform: "uppercase",
+  letterSpacing: "0.2em",
 };
 
 export const inputStyle: CSSProperties = {
   width: "100%",
-  padding: "10px 12px",
-  borderRadius: 10,
-  border: `1.5px solid ${colors.border}`,
-  background: "#fff",
+  padding: "8px 0 10px",
+  borderRadius: 0,
+  border: "none",
+  borderBottom: `1px solid ${colors.text}`,
+  background: "transparent",
   color: colors.text,
-  fontSize: 15,
+  fontFamily: fonts.sans,
+  fontSize: 18,
   boxSizing: "border-box",
 };
 
 export const labelStyle: CSSProperties = {
+  ...capsStyle,
   display: "block",
-  fontSize: 11,
-  fontWeight: 700,
-  textTransform: "uppercase",
-  letterSpacing: "0.12em",
   color: colors.muted,
-  margin: "14px 0 6px",
+  margin: "20px 0 2px",
 };
 
 export const buttonStyle: CSSProperties = {
@@ -57,16 +96,17 @@ export const buttonStyle: CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   gap: 8,
-  padding: "12px 18px",
+  padding: "16px 22px",
   borderRadius: 999,
   border: "none",
-  background: colors.accent,
+  background: colors.text,
   color: colors.surface,
-  fontSize: 13,
-  fontWeight: 700,
-  textTransform: "uppercase",
-  letterSpacing: "0.1em",
+  fontFamily: fonts.sans,
+  fontSize: 15,
+  fontWeight: 500,
   cursor: "pointer",
+  textDecoration: "none",
+  boxSizing: "border-box",
 };
 
 export const ghostButtonStyle: CSSProperties = {
@@ -74,20 +114,68 @@ export const ghostButtonStyle: CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   gap: 6,
-  padding: "9px 14px",
+  padding: "15px 22px",
   borderRadius: 999,
-  border: "1.5px solid currentColor",
+  border: "1px solid currentColor",
   background: "transparent",
-  color: colors.accent,
-  fontSize: 12,
-  fontWeight: 700,
-  textTransform: "uppercase",
-  letterSpacing: "0.1em",
+  color: colors.text,
+  fontFamily: fonts.sans,
+  fontSize: 15,
+  fontWeight: 500,
   cursor: "pointer",
+  textDecoration: "none",
+  boxSizing: "border-box",
 };
 
-/** Full-height cream page. `center` vertically centers a narrow card (auth /
- *  join states); otherwise content is top-aligned in a max-width column. */
+/** A quiet text link (footers, "Not now"). */
+export const linkStyle: CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: 0,
+  color: colors.muted,
+  fontFamily: fonts.sans,
+  fontSize: 14,
+  cursor: "pointer",
+  textDecoration: "underline",
+  textUnderlineOffset: 3,
+};
+
+/** A quiet text action on a row ("Edit", "Remove", "Rename"). Rows carry one
+ *  filled pill at most; everything else is one of these. */
+export const actionStyle: CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: "12px 0 12px 14px",
+  color: colors.text,
+  fontFamily: fonts.sans,
+  fontSize: 14,
+  fontWeight: 500,
+  cursor: "pointer",
+  textDecoration: "underline",
+  textUnderlineOffset: 3,
+  textDecorationThickness: 1,
+  whiteSpace: "nowrap",
+};
+
+/** The one filled action on a row ("Start round"). */
+export const smallButtonStyle: CSSProperties = {
+  ...buttonStyle,
+  padding: "10px 16px",
+  fontSize: 14,
+  whiteSpace: "nowrap",
+};
+
+/** Spaced-caps title for a section of a longer screen. */
+export function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <h2 style={{ ...capsStyle, color: colors.muted, margin: 0, fontFamily: fonts.sans }}>
+      {children}
+    </h2>
+  );
+}
+
+/** Full-height page. `center` vertically centers a narrow column (short
+ *  states); otherwise content is top-aligned in a max-width column. */
 export function Page({
   children,
   center = false,
@@ -101,62 +189,139 @@ export function Page({
     minHeight: "100vh",
     background: colors.bg,
     color: colors.text,
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontFamily: fonts.sans,
+    fontSize: 15,
+    fontVariantNumeric: "lining-nums tabular-nums",
     display: "flex",
     justifyContent: "center",
     alignItems: center ? "center" : "flex-start",
-    padding: 20,
+    padding: 24,
     boxSizing: "border-box",
   };
   return (
     <div style={wrap}>
-      <div style={{ width: "100%", maxWidth, marginTop: center ? 0 : 28 }}>{children}</div>
+      <div style={{ width: "100%", maxWidth, marginTop: center ? 0 : 16 }}>{children}</div>
     </div>
   );
 }
 
-export function Card({ children }: { children: ReactNode }) {
+/** A full-bleed screen: a column the width of a phone, no outer padding, so
+ *  bands and brand screens can run edge to edge. */
+export function Screen({
+  children,
+  tone = "paper",
+}: {
+  children: ReactNode;
+  tone?: "paper" | "pine";
+}) {
+  const dark = tone === "pine";
   return (
     <div
       style={{
-        background: colors.surface,
-        border: `1px solid ${colors.border}`,
-        borderRadius: 14,
-        boxShadow: "0 1px 2px rgba(38, 48, 31, 0.05), 0 4px 14px rgba(38, 48, 31, 0.07)",
-        padding: 18,
+        minHeight: "100vh",
+        background: dark ? colors.accent : colors.bg,
+        display: "flex",
+        justifyContent: "center",
       }}
     >
-      {children}
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          maxWidth: 480,
+          minHeight: "100vh",
+          display: "flex",
+          flexDirection: "column",
+          background: dark ? colors.accent : colors.bg,
+          color: dark ? colors.onDark : colors.text,
+          fontFamily: fonts.sans,
+          fontSize: 15,
+          fontVariantNumeric: "lining-nums tabular-nums",
+          overflow: "hidden",
+        }}
+      >
+        {children}
+      </div>
     </div>
   );
 }
 
-/** Oval outline badge, straight from the v1 design language. */
+/** Top row: a way back on the left, the wordmark or context on the right. */
+export function TopBar({
+  back,
+  right,
+  dark = false,
+}: {
+  back?: { to: string; label: string };
+  right?: ReactNode;
+  dark?: boolean;
+}) {
+  return (
+    <div
+      style={{
+        position: "relative",
+        padding: "22px 24px 16px",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 12,
+        borderBottom: `1px solid ${dark ? colors.darkLine : colors.border}`,
+      }}
+    >
+      {back ? (
+        <Link
+          to={back.to}
+          style={{ fontSize: 14, textDecoration: "none", color: dark ? colors.onDarkMuted : colors.muted }}
+        >
+          ← {back.label}
+        </Link>
+      ) : (
+        <span />
+      )}
+      <div style={{ ...capsStyle, fontSize: 12, letterSpacing: "0.24em" }}>{right}</div>
+    </div>
+  );
+}
+
+/** Fine concentric circles: decoration for brand screens only. */
+export function Rings({ cx = 330, cy = 330 }: { cx?: number; cy?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="100%"
+      height="100%"
+      viewBox="0 0 390 844"
+      preserveAspectRatio="xMidYMin slice"
+      fill="none"
+      stroke={colors.darkLine}
+      strokeWidth={1}
+      style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+    >
+      <circle cx={cx} cy={cy} r={150} />
+      <circle cx={cx} cy={cy} r={260} strokeDasharray="3 5" />
+      <circle cx={cx} cy={cy} r={380} />
+    </svg>
+  );
+}
+
+/** A section, separated by a hairline. (Cards are gone; the name stays so
+ *  existing screens keep working.) */
+export function Card({ children }: { children: ReactNode }) {
+  return (
+    <div style={{ borderTop: `1px solid ${colors.border}`, padding: "22px 0 26px" }}>{children}</div>
+  );
+}
+
 export function StatusPill({ status }: { status: string }) {
   const tint: Record<string, string> = {
     draft: colors.muted,
     pending: colors.muted,
-    active: colors.orange,
+    active: colors.warm,
     final: colors.good,
   };
   const c = tint[status] ?? colors.muted;
   return (
-    <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        fontSize: 10,
-        fontWeight: 700,
-        textTransform: "uppercase",
-        letterSpacing: "0.14em",
-        color: c,
-        border: "1.5px solid currentColor",
-        borderRadius: 999,
-        padding: "4px 12px",
-        whiteSpace: "nowrap",
-      }}
-    >
+    <span style={{ ...capsStyle, display: "inline-flex", alignItems: "center", gap: 6, color: c, whiteSpace: "nowrap" }}>
       {status === "active" ? "● live" : status}
     </span>
   );

@@ -5,7 +5,6 @@ import { computeStandings } from "../scoring/standings";
 import { draftHasRosters, teamRosterIds, type DraftTeam } from "../store/draft";
 import { rosterOf } from "../store/roster";
 import { useRoundContexts, useStore } from "../store/store";
-import { CheckFlag } from "../components/CheckFlag";
 import type { Player, Team } from "../types";
 
 function cumulativeToPar(
@@ -134,39 +133,59 @@ export default function HomePage() {
     );
   };
 
+  const fmtPts = (p: number) => (p % 1 === 0 ? String(p) : p.toFixed(1));
+  const [first, second] = standings;
+  const gap = first && second ? first.points - second.points : 0;
+  const started = standings.some((s) => s.matchesPlayed + s.matchesComplete > 0);
+  const allFinal =
+    state.rounds.length > 0 && state.rounds.every((r) => r.status === "final");
+  const leaderName = first ? (teamMap[first.teamId]?.name ?? first.teamId) : "";
+
   return (
     <>
-      <section className="section">
-        <h2>Leaderboard</h2>
-        <div className="card">
-          {standings.map((s, i) => {
+      <section className="board-band">
+        <p className="caps-label">
+          {allFinal ? "Final" : started ? "Standings" : "Before the first tee"}
+        </p>
+        {/* The one italic on this screen: the margin, which is the answer. */}
+        <h1 className="headline">
+          {!started ? (
+            "Nothing scored yet"
+          ) : gap === 0 ? (
+            <>
+              All <span className="answer">square</span>
+            </>
+          ) : (
+            <>
+              {leaderName} {allFinal ? "won" : "leads"} by{" "}
+              <span className="answer">{fmtPts(gap)}</span>
+            </>
+          )}
+        </h1>
+        <div className="board-teams">
+          {standings.map((s) => {
             const team = teamMap[s.teamId];
             return (
-              <div key={s.teamId} className="standing">
-                <span className="dot" style={{ background: team?.color }} />
-                <span style={{ flex: 1 }}>
-                  <div className="team-name">
-                    {i === 0 && s.points > 0 && <CheckFlag size={14} />}{" "}
-                    {team?.name ?? s.teamId}
-                  </div>
-                  <div className="team-meta">
-                    {s.matchesComplete} final · {s.matchesPlayed} in play
-                  </div>
+              <div key={s.teamId} className="board-team">
+                <span className="board-pts">{fmtPts(s.points)}</span>
+                <span className="board-team-name">
+                  <span className="dot ring" style={{ background: team?.color }} />
+                  {team?.name ?? s.teamId}
                 </span>
-                <span className="pts">{s.points % 1 === 0 ? s.points : s.points.toFixed(1)}</span>
+                <span className="board-team-meta">
+                  {s.matchesComplete} final · {s.matchesPlayed} in play
+                </span>
               </div>
             );
           })}
         </div>
-        <p className="hint">
-          Every match is a Nassau — front 9, back 9, and the match each score
-          points (halved bets split). Round 1: 1 point per bet (12 total).
-          Rounds 2 &amp; 3: 2 points per bet (12 each). 36 points on the trip;
-          each bet locks as it finishes.
+        <p className="board-note">
+          Every match is three bets: front nine, back nine and the 18. 12
+          points a round, 36 on the trip.
         </p>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section">
         <h2>Players</h2>
         <div className="card">
           <div className="ptable-row ptable-head" style={tableGrid}>

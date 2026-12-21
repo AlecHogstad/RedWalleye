@@ -1,30 +1,31 @@
 /* ---------------------------------------------------------------------------
-   Red Walleye Golf Club — vintage country-club theme.
-   Cream paper, burnt orange, forest green, sky blue, sand. Chunky slab
-   display type (Alfa Slab One) + italic serif accents (Fraunces).
+   Tournament screens. Colours and type come from src/theme/tokens.ts
+   (published as --tp-* by main.tsx); the names below are the legacy aliases
+   the older rules still use. Pine leads, burgundy is the one accent, dusty
+   sky is the inset block. Inter Tight throughout; the italic serif is kept
+   for the answer only (class .answer), once per screen.
 --------------------------------------------------------------------------- */
 
 :root {
-  --cream: #f4eddb;
-  --cream-card: #fbf7ea;
-  --ink: #26301f;
-  --orange: #de4f2c;
-  --green: #1e4a2b;
-  --green-bright: #2e6b3e;
-  --blue-pale: #bfe2ef;
-  --blue-deep: #4586a8;
-  --sand: #e2c77e;
-  --sand-deep: #a97d2b;
-  --line: #ddd3b8;
-  /* darkened from #7d7a63 to clear WCAG AA (4.5:1) on cream + card,
-     for legibility in direct sunlight on the course */
-  --muted: #635d47;
-  --shadow: 0 1px 2px rgba(38, 48, 31, 0.05), 0 4px 14px rgba(38, 48, 31, 0.07);
-  --radius: 14px;
-  --font-display: "Alfa Slab One", "Rockwell", "Courier New", serif;
-  --font-serif: "Fraunces", Georgia, serif;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
-    Arial, sans-serif;
+  --cream: var(--tp-paper, #efe9d9);
+  --cream-card: var(--tp-cream, #f6f0e0);
+  --ink: var(--tp-ink, #232a22);
+  --orange: var(--tp-burgundy, #6e2433);
+  --green: var(--tp-pine, #2b4535);
+  --green-bright: var(--tp-pine, #2b4535);
+  --blue-pale: var(--tp-sky, #b5cbd3);
+  --blue-deep: var(--tp-sky-muted, #34444a);
+  --sand: var(--tp-sand, #d6c497);
+  --sand-deep: #6b5a2a;
+  --line: var(--tp-line, #d8d0bb);
+  --muted: var(--tp-muted, #646050);
+  --shadow: none;
+  --radius: 4px;
+  --font-sans: var(--tp-font-sans, "Inter Tight", system-ui, sans-serif);
+  --font-display: var(--font-sans);
+  --font-serif: var(--font-sans);
+  --font-answer: var(--tp-font-serif, "Instrument Serif", Georgia, serif);
+  font-family: var(--font-sans);
 }
 
 /* Per-screen block colors, like the three inspo phones. */
@@ -75,7 +76,7 @@ a {
 .app {
   max-width: 560px;
   margin: 0 auto;
-  padding: 0 0 92px;
+  padding: 0 0 calc(env(safe-area-inset-bottom) + 28px);
   min-height: 100vh;
 }
 .app.no-tabs {
@@ -95,7 +96,6 @@ a {
   background: var(--orange);
   color: #f7efdc;
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 15px;
   padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
   box-shadow: var(--shadow);
@@ -107,82 +107,151 @@ a {
   z-index: 20;
   background: var(--hero);
   color: var(--hero-ink);
-  padding: calc(env(safe-area-inset-top) + 12px) 18px 12px;
+  padding: calc(env(safe-area-inset-top) + 14px) 20px 14px;
   display: flex;
   align-items: center;
   gap: 14px;
+  min-height: 56px;
 }
-.topbar .badge.topbar-back {
-  color: var(--hero-ink);
-  flex: none;
+.topbar-back {
+  font-size: 14px;
+  font-weight: 500;
+  padding: 8px 0;
+  color: inherit;
 }
-
-.lockup {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  font-family: var(--font-display);
-  font-size: 19px;
-  line-height: 0.92;
-  letter-spacing: 0.02em;
-  padding: 6px 5px 2px;
-}
-.lockup svg {
-  position: absolute;
-  left: 50%;
-  top: -7px;
-  transform: translateX(-50%);
-  height: calc(100% + 13px);
-  opacity: 0.95;
-}
-.lockup span {
-  position: relative;
-  text-shadow: 2px 2px 0 rgba(38, 48, 31, 0.3);
-}
-
 .wordmark {
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.24em;
-  line-height: 1.7;
-  opacity: 0.92;
-}
-.est {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 13px;
-  opacity: 0.8;
+  letter-spacing: 0.2em;
   white-space: nowrap;
-  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 .sync {
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.2em;
   white-space: nowrap;
   flex-shrink: 0;
+  opacity: 0.75;
 }
-.sync.online {
-  animation: pulse 2.4s ease-in-out infinite;
+.sync::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 7px;
+  vertical-align: 1px;
 }
 .sync.offline {
-  opacity: 0.55;
+  opacity: 0.5;
 }
-
-/* Header action button (ticker) — sits right of the live indicator -------- */
-.header-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 12px;
+.menu-btn {
+  flex: none;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: none;
   color: inherit;
-  opacity: 0.85;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 16px;
+  cursor: pointer;
   touch-action: manipulation;
 }
-.header-btn.active {
-  opacity: 1;
+
+/* Full-screen menu: replaces the bottom tab bar ---------------------------- */
+.menu-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--green);
+  color: var(--cream-card);
+  display: flex;
+  flex-direction: column;
+  padding: calc(env(safe-area-inset-top) + 14px) 20px
+    calc(env(safe-area-inset-bottom) + 20px);
+  overflow-y: auto;
+}
+.menu-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 28px;
+  max-width: 520px;
+  width: 100%;
+  margin: 0 auto;
+}
+.menu-links {
+  display: flex;
+  flex-direction: column;
+  margin: 44px auto 0;
+  max-width: 520px;
+  width: 100%;
+}
+.menu-link {
+  font-size: 44px;
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tp-pine-line, #476150);
+  color: var(--tp-pine-muted, #c5d2c6);
+}
+.menu-link.current {
+  color: var(--cream-card);
+}
+.menu-secondary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 24px auto 0;
+  max-width: 520px;
+  width: 100%;
+}
+.menu-sub {
+  font-size: 15px;
+  padding: 8px 0;
+  color: var(--tp-pine-muted, #c5d2c6);
+}
+
+/* The way back to scoring while a round is on ------------------------------ */
+.score-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 999px;
+  padding: 16px 24px;
+  font-size: 16px;
+  font-weight: 500;
+  touch-action: manipulation;
+}
+.score-pill.pinned {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  z-index: 30;
+  width: min(calc(100% - 40px), 520px);
+  background: var(--ink);
+  color: var(--cream-card);
+}
+.score-pill.in-menu {
+  margin: auto auto 0;
+  max-width: 520px;
+  width: 100%;
+  background: var(--cream-card);
+  color: var(--ink);
+}
+.menu-secondary + .score-pill.in-menu,
+.menu-links + .score-pill.in-menu {
+  margin-top: auto;
 }
 
 /* Ticker feed (activity page) --------------------------------------------- */
@@ -208,14 +277,12 @@ a {
   background: none;
   cursor: pointer;
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 14px;
   color: var(--accent);
   touch-action: manipulation;
 }
 .ticker-feed-empty {
   font-family: var(--font-serif);
-  font-style: italic;
   color: var(--muted);
 }
 .feed-item {
@@ -241,7 +308,6 @@ a {
 }
 .feed-sub {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12.5px;
   color: var(--muted);
   margin-top: 1px;
@@ -258,7 +324,6 @@ a {
 .feed-media-pending {
   display: block;
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12px;
   color: var(--muted);
   margin-top: 6px;
@@ -370,7 +435,6 @@ a {
   padding: 12px 8px; /* the polaroid chin */
   text-align: center;
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 14px;
   color: var(--ink);
 }
@@ -469,20 +533,17 @@ a {
 .scorecard .par-row th.lbl {
   color: var(--muted);
   font-family: var(--font-serif);
-  font-style: italic;
   font-weight: 400;
 }
 .scorecard .mulligan-row td,
 .scorecard .mulligan-row th.lbl {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 11px;
   color: var(--muted);
 }
 .scorecard .lbl-meta {
   color: var(--muted);
   font-family: var(--font-serif);
-  font-style: italic;
   font-weight: 400;
 }
 .scorecard .lbl {
@@ -515,7 +576,6 @@ a {
 .scorecard .par-row td.sum-col,
 .scorecard .par-row th.sum-col {
   font-family: var(--font-serif);
-  font-style: italic;
   color: var(--muted);
 }
 
@@ -542,7 +602,6 @@ a {
 }
 .settings-link-desc {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 13px;
   color: var(--muted);
   margin-top: 1px;
@@ -553,74 +612,19 @@ a {
   line-height: 1;
 }
 
-/* Bottom nav — letterspaced caps, oval on the active tab ------------------- */
-.tabbar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 30;
-  display: flex;
-  background: var(--cream-card);
-  border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom);
-}
-.tabbar a {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 11px 2px 9px;
-  min-width: 0;
-  color: var(--muted);
-}
-.tabbar a .tab-inner {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 9px;
-  max-width: 100%;
-  border: 1.5px solid transparent;
-  border-radius: 999px;
-}
-.tabbar a .tab-icon {
-  display: inline-flex;
-  flex: none;
-}
-.tabbar a .tab-icon svg {
-  width: 17px;
-  height: 17px;
-}
-.tabbar a .tab-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tabbar a.active {
-  color: var(--accent);
-}
-/* Active tab is a filled pill */
-.tabbar a.active .tab-inner {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--cream-card);
-}
-
 /* Generic ------------------------------------------------------------------ */
 .section {
-  padding: 16px 16px 4px;
+  padding: 16px 20px 4px;
 }
-.section h2 {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 17px;
+.section h2,
+.caps-label {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  margin: 10px 2px;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+  margin: 12px 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -669,7 +673,6 @@ a {
 }
 .ticker-score-players {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 14px;
   line-height: 1.35;
   color: var(--ink);
@@ -692,7 +695,6 @@ a {
 }
 .ticker-score-nassau {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12px;
   color: var(--muted);
   text-align: center;
@@ -727,11 +729,10 @@ a {
   padding-bottom: 10px;
 }
 
+/* No boxes: a "card" is a run of hairline rows. */
 .card {
-  background: var(--cream-card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   overflow: hidden;
 }
 .row {
@@ -797,68 +798,89 @@ button.badge {
 
 .round-where {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 13px;
   color: var(--muted);
   margin: -2px 2px 10px;
 }
 
-/* Rounds tab — one card per round ------------------------------------------ */
-.rounds-page .section {
-  padding: 12px 16px 0;
+/* Rounds: one row per round; the round in play opens on the sky block ------ */
+.page-head {
+  padding: 22px 20px 20px;
 }
-.rounds-page .section:last-of-type {
-  padding-bottom: 4px;
+.round {
+  border-top: 1px solid var(--line);
 }
-.round-card {
-  position: relative; /* anchors the final-round verdict stamp */
-  margin-bottom: 4px;
+.round:last-of-type {
+  border-bottom: 1px solid var(--line);
 }
-/* The rubber-stamp verdict overprinting a finished round's card — rotated,
-   multiply-blended ink so the rows underneath stay readable. */
-.round-stamp {
-  position: absolute;
-  top: -12px;
-  right: -6px;
-  transform: rotate(10deg);
-  pointer-events: none;
-  mix-blend-mode: multiply;
-  opacity: 0.92;
-  z-index: 1;
-}
-/* A finished round is settled history: flatten its card and fade the score
-   rows so the verdict stamp overprinting it reads clearly. The foot (Reopen)
-   stays full-strength since it's still actionable. */
-.round-card.final {
-  background: var(--cream);
-}
-.round-card.final .round-card-head,
-.round-card.final .round-matches {
-  opacity: 0.55;
-}
-.round-card-head {
-  padding: 14px 16px 2px;
-}
-.round-card-head h2 {
-  margin: 0 0 8px;
-}
-.round-scoring-link {
-  flex: none;
-  margin: 0;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.round-meta-row {
+.round-row {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px;
+  width: 100%;
+  padding: 18px 20px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
 }
-.round-card-head .round-where {
-  margin: 0 0 8px;
+.round-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
 }
-.round-card-head .round-where:last-child {
-  margin-bottom: 12px;
+.round-row-title {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.round-row-venue,
+.round-row-status {
+  font-size: 13px;
+  color: var(--muted);
+}
+.round-row-status {
+  flex: none;
+  text-align: right;
+}
+.round-row-chev {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 300;
+  color: var(--muted);
+}
+.round.pending:not(.open) .round-row-title {
+  color: var(--muted);
+}
+.round.active {
+  background: var(--blue-pale);
+  border-top-color: transparent;
+  --line: rgba(52, 68, 74, 0.25);
+  --muted: var(--blue-deep);
+}
+.round.active + .round {
+  border-top-color: transparent;
+}
+.round.active .round-row-title {
+  font-size: 24px;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+}
+.round.active .round-row-status {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.round-body {
+  padding: 0 20px 20px;
 }
 .round-matches {
   border-top: 1px solid var(--line);
@@ -866,18 +888,23 @@ button.badge {
 .round-card-foot {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 16px 14px;
-  border-top: 1px solid var(--line);
+  gap: 10px;
+  padding: 18px 0 4px;
 }
-.round-card-foot .btn.start {
-  margin-top: 0;
+.round .round-scoring-link {
+  display: block;
+  margin: 14px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.rounds-page > .hint {
+  padding: 18px 20px;
 }
 
 /* Rules blurb — the "how this game works" card */
 .rules {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 13px;
   line-height: 1.6;
   color: var(--ink);
@@ -937,7 +964,6 @@ button.badge {
 }
 .choice .choice-meta {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12.5px;
   color: var(--muted);
 }
@@ -971,7 +997,6 @@ button.badge {
 
 .yards {
   font-family: var(--font-serif);
-  font-style: italic;
   font-weight: 400;
   font-size: 11px;
   color: var(--muted);
@@ -1004,7 +1029,6 @@ button.badge {
 }
 .standing .team-meta {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12.5px;
   color: var(--muted);
 }
@@ -1052,7 +1076,6 @@ button.badge {
 }
 .pr-gross {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 11px;
   color: var(--muted);
 }
@@ -1063,11 +1086,8 @@ button.badge {
 /* Match card ----------------------------------------------------------------- */
 .match {
   display: block;
-  padding: 14px 16px;
+  padding: 15px 0;
   border-bottom: 1px solid var(--line);
-}
-.match:last-child {
-  border-bottom: none;
 }
 .match .sides {
   display: flex;
@@ -1095,13 +1115,12 @@ button.badge {
 }
 .match .status .lead {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12px;
   color: var(--muted);
   margin-top: 1px;
 }
-.won {
-  background: rgba(30, 74, 43, 0.06);
+.match .status .result {
+  font-weight: 500;
 }
 
 /* Live score — its own right-justified element in the scorecard heading ------- */
@@ -1120,7 +1139,6 @@ button.badge {
 }
 .score-line .score-sub {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 13px;
   letter-spacing: 0;
   color: var(--muted);
@@ -1133,48 +1151,51 @@ button.badge {
 .score-hero {
   background: var(--hero);
   color: var(--hero-ink);
-  padding: 10px 16px 12px;
+  padding: 8px 20px 20px;
+  --muted: var(--blue-deep);
+  --line: rgba(52, 68, 74, 0.25);
 }
-.score-hero .badge {
-  color: var(--hero-ink);
+.score-hero .caps-label {
+  margin: 0 0 12px;
 }
-.hero-title {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 23px;
+/* A proper name, so never italic; the live result below carries the answer. */
+.hero-players {
+  font-size: 28px;
+  font-weight: 300;
+  letter-spacing: -0.035em;
   line-height: 1.05;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  margin: 0 0 8px;
-  color: var(--hero-ink);
+  margin: 0 0 10px;
 }
-.rules-hero {
-  background: transparent;
-  border: none;
-  padding: 0;
-  margin: 0 0 14px;
-  color: var(--hero-ink);
-  opacity: 0.9;
-  font-style: normal;
-}
-.hero-players,
 .hero-course {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 14px;
-  line-height: 1.25;
-  color: var(--hero-ink);
-  opacity: 0.9;
-  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
 }
 .score-hero .hero-scoring-link {
-  color: var(--hero-ink);
-  font-style: normal;
-  opacity: 1;
+  color: inherit;
+  font-weight: 400;
 }
 .score-hero-nassau {
-  padding: 12px 16px;
-  margin: 0 0 4px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.nassau-label {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+.nassau-line {
+  font-size: 15px;
+  font-weight: 500;
+  margin-top: 6px;
+}
+.nassau-foot {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 1px;
 }
 .holegrid-card {
   margin: 0;
@@ -1190,7 +1211,6 @@ button.badge {
 .hero-score .score-sub {
   display: block;
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 13px;
   letter-spacing: 0;
   color: var(--hero-ink);
@@ -1200,10 +1220,14 @@ button.badge {
 
 /* Current-hole heading in the cream body */
 .hole-head {
-  padding: 16px 18px 0;
+  padding: 24px 20px 0;
 }
 .hole-head + .match-score-card {
-  margin: 12px 16px 0;
+  margin: 16px 20px 0;
+}
+.side-gap {
+  height: 14px;
+  border-bottom: 1px solid var(--line);
 }
 .hole-head-scramble {
   display: flex;
@@ -1218,10 +1242,10 @@ button.badge {
   display: flex;
   align-items: center;
   gap: 16px;
-  font-family: var(--font-display);
-  font-size: 24px;
-  line-height: 1.1;
-  letter-spacing: 0.01em;
+  font-size: 44px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.045em;
   color: var(--ink);
   margin: 0;
 }
@@ -1238,14 +1262,12 @@ button.badge {
 }
 .hole-head-score .sub {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 14px;
   color: var(--muted);
   margin-top: 4px;
 }
 .hole-head .hole-meta {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 14px;
   color: var(--muted);
   margin: 5px 0 0;
@@ -1256,7 +1278,7 @@ button.badge {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 16px 16px 4px;
+  padding: 20px 20px 4px;
 }
 .hole-nav .navbtn {
   flex: none;
@@ -1264,23 +1286,24 @@ button.badge {
   padding: 12px 16px;
 }
 .hole-nav .navbtn.next {
-  border-color: var(--accent);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--cream-card);
 }
 .nav-score {
   flex: 1;
   min-width: 0;
   text-align: center;
 }
+/* The live result is this screen's answer: the one italic. */
 .nav-score .result {
-  font-family: var(--font-display);
-  font-size: 19px;
-  line-height: 1.05;
-  letter-spacing: 0.02em;
-  color: var(--accent);
+  font-family: var(--font-answer);
+  font-style: italic;
+  font-size: 30px;
+  line-height: 1;
 }
 .nav-score .sub {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12px;
   color: var(--muted);
   margin-top: 2px;
@@ -1322,7 +1345,6 @@ button.badge {
 }
 .ticker-label {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 13px;
   color: var(--hero-ink);
   opacity: 0.82;
@@ -1373,7 +1395,6 @@ button.badge {
 }
 .ticker-event-sub {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
@@ -1384,7 +1405,6 @@ button.badge {
 }
 .ticker-placeholder {
   font-family: var(--font-serif);
-  font-style: italic;
   font-weight: 500;
   color: var(--muted);
 }
@@ -1404,13 +1424,14 @@ button.badge {
 }
 
 .navbtn {
-  border: 1.5px solid var(--line);
-  background: var(--cream-card);
-  color: var(--accent);
+  border: 1px solid var(--ink);
+  background: none;
+  color: var(--ink);
   border-radius: 999px;
   padding: 10px 16px;
-  font-size: 16px;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 500;
   min-width: 54px;
   min-height: 46px;
   touch-action: manipulation;
@@ -1423,7 +1444,7 @@ button.badge {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 14px 0;
   border-bottom: 1px solid var(--line);
 }
 .score-row-scramble {
@@ -1458,11 +1479,10 @@ button.badge {
   min-width: 0;
 }
 .score-row .who .n {
-  font-weight: 700;
+  font-weight: 500;
 }
 .score-row .who .h {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12.5px;
   color: var(--muted);
 }
@@ -1475,23 +1495,24 @@ button.badge {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1.5px solid var(--line);
-  background: var(--cream-card);
+  border: 1px solid var(--ink);
+  background: none;
   /* Kill the 300ms double-tap-to-zoom delay on the score steppers without
      disabling pinch-zoom for the whole app (readers, we see you). */
   touch-action: manipulation;
   font-size: 22px;
-  font-weight: 700;
-  color: var(--accent);
+  font-weight: 300;
+  color: var(--ink);
 }
 .stepper button:active {
   background: var(--sand);
 }
 .stepper .val {
-  width: 46px;
+  width: 50px;
   text-align: center;
-  font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 28px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 .stepper .val.empty {
   color: var(--line);
@@ -1514,7 +1535,6 @@ button.badge {
 }
 .net-tag {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12px;
   color: var(--muted);
   min-width: 58px;
@@ -1531,23 +1551,24 @@ button.badge {
   grid-template-columns: repeat(9, minmax(0, 36px));
   justify-content: space-between;
   gap: 8px 0;
-  padding: 12px 16px 4px;
+  padding: 12px 0 4px;
 }
 .holegrid button {
   width: 100%;
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 1.5px solid var(--line);
-  background: var(--cream-card);
-  font-weight: 700;
+  border: 1px solid var(--line);
+  background: none;
+  font-family: var(--font-sans);
+  font-weight: 500;
   font-size: 13px;
   color: var(--ink);
   position: relative;
 }
 .holegrid button.active {
-  background: var(--accent);
+  background: var(--ink);
   color: var(--cream-card);
-  border-color: var(--accent);
+  border-color: var(--ink);
 }
 .holegrid button .win {
   position: absolute;
@@ -1689,7 +1710,6 @@ textarea:disabled {
 .matchup-vs {
   flex: none;
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
@@ -1708,7 +1728,6 @@ textarea:disabled {
 }
 .draft-clock-sub {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12.5px;
   opacity: 0.88;
   margin-top: 2px;
@@ -1773,13 +1792,11 @@ textarea:disabled {
 }
 .sg-sub {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12.5px;
   color: var(--muted);
 }
 .sg-desc {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12px;
   line-height: 1.45;
   color: var(--muted);
@@ -1805,7 +1822,6 @@ textarea:disabled {
 }
 .sg-row .sg-thru {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 12.5px;
   color: var(--muted);
 }
@@ -1968,7 +1984,6 @@ textarea:disabled {
 }
 .confirm-dialog-detail {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 14px;
   line-height: 1.5;
   color: var(--muted);
@@ -2043,26 +2058,28 @@ textarea:disabled {
   min-height: 46px;
   border-radius: 999px;
   border: none;
-  font-size: 14px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  background: var(--accent);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 500;
+  padding: 15px 22px;
+  background: var(--ink);
   color: var(--cream-card);
   width: 100%;
+  cursor: pointer;
+}
+.btn:disabled {
+  opacity: 0.4;
 }
 .btn.ghost {
   background: transparent;
-  color: var(--orange);
-  border: 1.5px solid currentColor;
+  color: var(--ink);
+  border: 1px solid currentColor;
 }
 
 .hint {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted);
-  padding: 4px 18px 12px;
+  padding: 8px 0 12px;
   line-height: 1.55;
 }
 .hint b {
@@ -2087,7 +2104,6 @@ textarea:disabled {
 .gps-status {
   margin: 0;
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 16px;
   color: var(--muted);
 }
@@ -2109,7 +2125,6 @@ textarea:disabled {
 }
 .gps-yards-label {
   font-family: var(--font-serif);
-  font-style: italic;
   font-size: 15px;
   color: var(--muted);
 }
@@ -2133,4 +2148,97 @@ textarea:disabled {
 }
 .gps-actions {
   width: 100%;
+}
+
+/* ---------------------------------------------------------------------------
+   New language pieces
+--------------------------------------------------------------------------- */
+
+/* The italic serif marks the answer (result, margin or status): one per
+   screen at most, headline size only, never on forms or inside a name. */
+.answer {
+  font-family: var(--font-answer);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  font-size: 1.08em;
+}
+.headline {
+  font-family: var(--font-sans);
+  font-weight: 300;
+  font-size: 44px;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  margin: 0;
+}
+
+/* Board: the colour moment. Continues the pine header. */
+.board-band {
+  background: var(--green);
+  color: var(--cream-card);
+  padding: 22px 20px 26px;
+}
+.board-band .caps-label {
+  color: var(--tp-pine-muted, #c5d2c6);
+  margin: 0 0 14px;
+}
+.board-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 34px;
+  padding-top: 18px;
+  border-top: 1px solid var(--tp-pine-line, #476150);
+}
+.board-team {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.board-pts {
+  font-size: 68px;
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.board-team-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.board-team-meta,
+.board-note {
+  font-size: 13px;
+  color: var(--tp-pine-muted, #c5d2c6);
+}
+.board-team-meta {
+  margin-top: 2px;
+}
+.board-note {
+  margin: 22px 0 0;
+  line-height: 1.5;
+}
+/* A team dot on a coloured ground keeps a light ring so pine-on-pine reads. */
+.dot.ring {
+  box-shadow: 0 0 0 1.5px var(--cream-card);
+}
+.app:has(.score-pill.pinned) {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 96px);
+}
+
+/* Page title on the working screens (forms, lists, settings): plain, no
+   italic. */
+.page-title {
+  font-size: 36px;
+  margin: 10px 0 10px;
+}
+.back-link {
+  display: inline-block;
+  font-size: 14px;
+  color: var(--muted);
+  padding: 6px 0;
 }

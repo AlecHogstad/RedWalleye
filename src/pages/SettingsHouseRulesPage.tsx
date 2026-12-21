@@ -190,10 +190,10 @@ export default function SettingsHouseRulesPage() {
   return (
     <>
       <div className="section" style={{ paddingBottom: 0 }}>
-        <Link className="badge" to="/settings">
+        <Link className="back-link" to="/settings">
           ← Settings
         </Link>
-        <h2 style={{ marginTop: 10 }}>House Rules</h2>
+        <h1 className="headline page-title">House rules</h1>
       </div>
 
       <section className="section" style={{ paddingTop: 8 }}>

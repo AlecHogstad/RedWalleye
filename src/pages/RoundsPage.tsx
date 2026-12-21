@@ -8,7 +8,6 @@ import { useConfirm } from "../components/ConfirmDialog";
 import { usePlayerMap, useRoundContexts, useStore } from "../store/store";
 import { ROUND_DEFAULTS } from "../data/seed";
 import { CheckFlag } from "../components/CheckFlag";
-import { FinalStamp } from "../components/FinalStamp";
 import { RulesArt } from "../components/RulesArt";
 
 function sideNames(side: Side, players: ReturnType<typeof usePlayerMap>): string {
@@ -28,11 +27,6 @@ function fmtHalf(n: number): string {
   const half = n - whole >= 0.5;
   if (whole === 0 && half) return "½";
   return `${whole}${half ? "½" : ""}`;
-}
-
-/** "Big Fish Golf Club" → "BIG FISH G.C." for the stamp's bottom ring. */
-function stampCourse(name: string): string {
-  return name.replace(/\s*golf club\s*$/i, " G.C.").toUpperCase();
 }
 
 /** The expected venue name for a round that hasn't been started yet,
@@ -59,6 +53,14 @@ export default function RoundsPage() {
 
   const anyActive = state.rounds.some((r) => r.status === "active");
   const [rulesRoundId, setRulesRoundId] = useState<string | null>(null);
+  // The round being played is open; the others are one-line rows until
+  // tapped. With nothing in play, the next round to start is the open one.
+  const focusId =
+    state.rounds.find((r) => r.status === "active")?.id ??
+    state.rounds.find((r) => r.status === "pending")?.id ??
+    null;
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const isOpen = (id: string) => toggled[id] ?? id === focusId;
   const rulesRound = rulesRoundId
     ? state.rounds.find((r) => r.id === rulesRoundId)
     : null;
@@ -79,7 +81,10 @@ export default function RoundsPage() {
 
   return (
     <div className="rounds-page">
-      {state.rounds.map((round, roundIndex) => {
+      <header className="page-head">
+        <h1 className="headline">Rounds</h1>
+      </header>
+      {state.rounds.map((round) => {
         const matches = state.matches.filter((m) => m.roundId === round.id);
         const ctx = contexts[round.id];
         const locked = round.status === "pending" && anyActive;
@@ -88,124 +93,113 @@ export default function RoundsPage() {
         // The verdict stamp for a finished round — winner's color, or ink on
         // a split. Per-round totals come from computeStandings scoped to just
         // this round's matches.
-        let stamp: { teamName: string; color: string; scoreText: string } | null = null;
+        let verdict: string | null = null;
         if (round.status === "final") {
           const table = computeStandings(matches, state.players, { [round.id]: ctx }, state.houseRules);
           const a = table.find((t) => t.teamId === "tA")?.points ?? 0;
           const b = table.find((t) => t.teamId === "tB")?.points ?? 0;
           const winner = a > b ? teamMap.tA : b > a ? teamMap.tB : null;
-          const hi = Math.max(a, b);
-          const lo = Math.min(a, b);
-          stamp = {
-            teamName: winner?.name ?? "SPLIT",
-            color: winner?.color ?? "#26301f",
-            scoreText: `${fmtHalf(hi)}–${fmtHalf(lo)}`,
-          };
+          const score = `${fmtHalf(Math.max(a, b))}–${fmtHalf(Math.min(a, b))}`;
+          verdict = winner ? `${winner.name} won ${score}` : `Split ${score}`;
         }
+        const open = isOpen(round.id);
+        const venue =
+          round.status !== "pending"
+            ? `${ctx.course.name}${ctx.tee ? ` · ${ctx.tee.name} tees` : ""}`
+            : pendingVenue(round.id, state.courses);
+        const statusText =
+          round.status === "active"
+            ? "In play"
+            : round.status === "final"
+              ? verdict
+              : locked
+                ? "Locked"
+                : "Up next";
 
         return (
-          <section className="section" key={round.id}>
-            <div
-              className={`round-card card ${round.status === "pending" ? "dimmed" : ""} ${
-                round.status === "final" ? "final" : ""
-              }`}
+          <section
+            className={`round ${round.status} ${open ? "open" : ""}`}
+            key={round.id}
+          >
+            <button
+              type="button"
+              className="round-row"
+              aria-expanded={open}
+              onClick={() => setToggled((t) => ({ ...t, [round.id]: !open }))}
             >
-              {stamp && (
-                <FinalStamp
-                  className="round-stamp"
-                  roundLabel={round.name}
-                  courseLabel={stampCourse(ctx.course.name)}
-                  teamName={stamp.teamName}
-                  color={stamp.color}
-                  scoreText={stamp.scoreText}
-                  seed={3 + roundIndex * 4}
-                />
-              )}
-              <div className="round-card-head">
-                <h2>
-                  {round.name}: {FORMAT_LABELS[round.format]}
-                  {round.status === "active" && <span className="oval live">In-Progress</span>}
-                  {/* Final rounds carry the verdict stamp instead of the oval */}
-                  {round.status === "final" && !stamp && (
-                    <span className="oval">
-                      <CheckFlag size={9} /> Final
-                    </span>
-                  )}
-                  {locked && <span className="oval muted-oval">Locked</span>}
-                </h2>
+              <span className="round-row-text">
+                <span className="round-row-title">
+                  {round.name} · {FORMAT_LABELS[round.format]}
+                </span>
+                {venue && <span className="round-row-venue">{venue}</span>}
+              </span>
+              <span className="round-row-status">{statusText}</span>
+              <span className="round-row-chev" aria-hidden="true">
+                {open ? "−" : "+"}
+              </span>
+            </button>
 
-                <p className="round-where round-meta-row">
-                  <span>
-                    {round.status !== "pending" ? (
-                      <>
-                        {ctx.course.name}
-                        {ctx.tee ? ` · ${ctx.tee.name} tees (${ctx.tee.rating}/${ctx.tee.slope})` : ""}
-                      </>
-                    ) : (
-                      pendingVenue(round.id, state.courses) || null
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    className="linklike round-scoring-link"
-                    onClick={() => setRulesRoundId(round.id)}
-                  >
-                    View Scoring Rules
-                  </button>
-                </p>
-              </div>
-
-              <div className="round-matches">
-                {matches.map((m) => (
-                  <MatchRow
-                    key={m.id}
-                    match={m}
-                    roundMatches={matches}
-                    players={players}
-                    playerList={state.players}
-                    teamMap={teamMap}
-                    ctx={ctx}
-                    houseRules={state.houseRules}
-                    clickable={round.status !== "pending"}
-                  />
-                ))}
-              </div>
-
-              {(round.status === "pending" ||
-                startable ||
-                round.status === "active" ||
-                (round.status === "final" && !anyActive)) && (
-                <div className="round-card-foot">
-                  {round.status === "pending" && (
-                    <button
-                      className="btn ghost start"
-                      onClick={() => navigate(`/matchups/${round.id}`)}
-                    >
-                      Set matchups
-                    </button>
-                  )}
-                  {startable && (
-                    <button className="btn start" onClick={() => navigate(`/start/${round.id}`)}>
-                      Start {round.name}
-                    </button>
-                  )}
-                  {round.status === "active" && (
-                    <button className="btn ghost start" onClick={() => confirmFinish(round)}>
-                      Finish {round.name}
-                    </button>
-                  )}
-                  {round.status === "final" && !anyActive && (
-                    <p className="hint center" style={{ padding: 0 }}>
-                      Round is final.{" "}
-                      <button className="linklike" onClick={() => reopenRound(round.id)}>
-                        Reopen
-                      </button>{" "}
-                      if something needs fixing.
-                    </p>
-                  )}
+            {open && (
+              <div className="round-body">
+                <div className="round-matches">
+                  {matches.map((m) => (
+                    <MatchRow
+                      key={m.id}
+                      match={m}
+                      roundMatches={matches}
+                      players={players}
+                      playerList={state.players}
+                      teamMap={teamMap}
+                      ctx={ctx}
+                      houseRules={state.houseRules}
+                      clickable={round.status !== "pending"}
+                    />
+                  ))}
                 </div>
-              )}
-            </div>
+
+                {(round.status === "pending" ||
+                  startable ||
+                  round.status === "active" ||
+                  (round.status === "final" && !anyActive)) && (
+                  <div className="round-card-foot">
+                    {round.status === "pending" && (
+                      <button
+                        className="btn ghost"
+                        onClick={() => navigate(`/matchups/${round.id}`)}
+                      >
+                        Set matchups
+                      </button>
+                    )}
+                    {startable && (
+                      <button className="btn" onClick={() => navigate(`/start/${round.id}`)}>
+                        Start {round.name}
+                      </button>
+                    )}
+                    {round.status === "active" && (
+                      <button className="btn ghost" onClick={() => confirmFinish(round)}>
+                        Finish {round.name}
+                      </button>
+                    )}
+                    {round.status === "final" && !anyActive && (
+                      <p className="hint center" style={{ padding: 0 }}>
+                        Round is final.{" "}
+                        <button className="linklike" onClick={() => reopenRound(round.id)}>
+                          Reopen
+                        </button>{" "}
+                        if something needs fixing.
+                      </p>
+                    )}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="linklike round-scoring-link"
+                  onClick={() => setRulesRoundId(round.id)}
+                >
+                  How this round is scored
+                </button>
+              </div>
+            )}
           </section>
         );
       })}
@@ -244,7 +238,7 @@ export default function RoundsPage() {
               className="btn ghost bottom-sheet-skip"
               onClick={() => setRulesRoundId(null)}
             >
-              Got It
+              Got it
             </button>
           </div>
         </>

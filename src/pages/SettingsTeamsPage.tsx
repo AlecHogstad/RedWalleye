@@ -70,10 +70,10 @@ export default function SettingsTeamsPage() {
     return (
       <>
         <div className="section" style={{ paddingBottom: 0 }}>
-          <Link className="badge" to="/settings">
+          <Link className="back-link" to="/settings">
             ← Settings
           </Link>
-          <h2 style={{ marginTop: 10 }}>Teams</h2>
+          <h1 className="headline page-title">Teams</h1>
         </div>
         <div className="section" style={{ paddingTop: 4 }}>
           <div className="card" style={{ padding: 14 }}>
@@ -96,10 +96,10 @@ export default function SettingsTeamsPage() {
   return (
     <>
       <div className="section" style={{ paddingBottom: 0 }}>
-        <Link className="badge" to="/settings">
+        <Link className="back-link" to="/settings">
           ← Settings
         </Link>
-        <h2 style={{ marginTop: 10 }}>Teams</h2>
+        <h1 className="headline page-title">Teams</h1>
         <p className="hint" style={{ padding: "0 2px 8px" }}>
           Rename the two teams. Rosters are locked from the draft results.
         </p>

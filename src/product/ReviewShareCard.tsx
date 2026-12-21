@@ -1,13 +1,12 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import qrcode from "qrcode-generator";
 import type { EventRow } from "./types";
 import type { ReadinessItem } from "./pairings";
-import { Card, colors, serifItalicStyle, buttonStyle, ghostButtonStyle } from "./ui";
+import { capsStyle, colors, buttonStyle, ghostButtonStyle, linkStyle } from "./ui";
 
-// Wizard step 5 — Review & share (spec §9). The readiness checklist says what
-// is set and what can wait until the day; the share link, event code and QR
-// are live from the moment the event exists, so nothing here blocks sharing.
+// Review & share (spec §9), as two pieces of the setup screen: the readiness
+// checklist and the invite block. The share link, event code and QR are live
+// from the moment the event exists, so nothing here blocks sharing.
 
 function shareUrl(code: string): string {
   const base = window.location.href.split("#")[0];
@@ -40,24 +39,97 @@ function QrCode({ value, size = 168 }: { value: string; size?: number }) {
       height={size}
       viewBox={`${-quiet} ${-quiet} ${box} ${box}`}
       shapeRendering="crispEdges"
-      style={{ background: "#fff", borderRadius: 10, border: `1px solid ${colors.border}` }}
+      style={{ background: "#fff", borderRadius: 4 }}
     >
       <path d={path.d} fill={colors.text} />
     </svg>
   );
 }
 
-export default function ReviewShareCard({
-  event,
-  items,
-}: {
-  event: EventRow;
-  /** null while the event's rounds/roster are still loading. */
-  items: ReadinessItem[] | null;
-}) {
+/** Where each checklist line takes you on the setup screen. */
+const SECTION_FOR: Record<string, string> = {
+  rounds: "setup-rounds",
+  scorecards: "setup-rounds",
+  roster: "setup-teams",
+  teams: "setup-teams",
+  pairings: "setup-pairings",
+};
+
+/** The setup checklist: what is set and what can wait. Each line jumps to the
+ *  section that fixes it. Nothing here blocks sharing the invite. */
+export function SetupChecklist({ items }: { items: ReadinessItem[] | null }) {
+  if (items === null) {
+    return <p style={{ color: colors.muted, fontSize: 14, margin: 0 }}>Checking setup…</p>;
+  }
+  return (
+    <ul style={{ listStyle: "none", padding: 0, margin: 0, borderBottom: `1px solid ${colors.border}` }}>
+      {items.map((item) => (
+        <li key={item.id} style={{ borderTop: `1px solid ${colors.border}` }}>
+          <button
+            type="button"
+            onClick={() =>
+              document
+                .getElementById(SECTION_FOR[item.id] ?? "setup-rounds")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" })
+            }
+            style={{
+              display: "flex",
+              gap: 14,
+              alignItems: "center",
+              width: "100%",
+              padding: "14px 0",
+              border: "none",
+              background: "none",
+              color: "inherit",
+              font: "inherit",
+              textAlign: "left",
+              cursor: "pointer",
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                flex: "none",
+                width: 18,
+                height: 18,
+                borderRadius: 999,
+                border: `1px solid ${item.ok ? colors.good : colors.muted}`,
+                background: item.ok ? colors.good : "transparent",
+                color: colors.surface,
+                fontSize: 11,
+                lineHeight: "17px",
+                textAlign: "center",
+              }}
+            >
+              {item.ok ? "✓" : ""}
+            </span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 16, fontWeight: 500 }}>
+                {item.label}
+                <span style={{ position: "absolute", left: -9999 }}>
+                  {item.ok ? ", done" : ", to do"}
+                </span>
+              </span>
+              <span style={{ display: "block", fontSize: 13, color: colors.muted, marginTop: 2 }}>
+                {item.detail}
+              </span>
+            </span>
+            <span aria-hidden="true" style={{ color: colors.muted }}>
+              ↓
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The invite: code, link and QR. Live from the moment the event exists and
+ *  available at every stage, so it sits on the screen's one colour block. */
+export function InviteBlock({ event }: { event: EventRow }) {
   const [copied, setCopied] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const url = shareUrl(event.join_code);
-  const pending = items?.filter((i) => !i.ok).length ?? 0;
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   const copy = async () => {
@@ -74,120 +146,53 @@ export default function ReviewShareCard({
     try {
       await navigator.share({ title: event.name, text: `Join ${event.name}`, url });
     } catch {
-      /* dismissed — nothing to do */
+      /* dismissed: nothing to do */
     }
   };
 
   return (
-    <Card>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>Review &amp; share</div>
-        {items && event.status === "draft" && (
-          <span style={{ ...serifItalicStyle, fontSize: 13, color: pending ? colors.orange : colors.good }}>
-            {pending ? `${pending} to go` : "ready to play"}
-          </span>
-        )}
-      </div>
-
-      {items === null ? (
-        <p style={{ color: colors.muted, fontSize: 14, margin: "12px 0 0" }}>Checking setup…</p>
-      ) : (
-        <ul style={{ listStyle: "none", padding: 0, margin: "12px 0 0" }}>
-          {items.map((item) => (
-            <li
-              key={item.id}
-              style={{
-                display: "flex",
-                gap: 10,
-                alignItems: "flex-start",
-                padding: "8px 0",
-                borderTop: `1px solid ${colors.border}`,
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  flex: "none",
-                  width: 20,
-                  height: 20,
-                  borderRadius: 999,
-                  border: `1.5px solid ${item.ok ? colors.good : colors.border}`,
-                  background: item.ok ? colors.good : "transparent",
-                  color: colors.surface,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  lineHeight: "18px",
-                  textAlign: "center",
-                  marginTop: 1,
-                }}
-              >
-                {item.ok ? "✓" : ""}
-              </span>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600 }}>
-                  {item.label}
-                  <span style={{ position: "absolute", left: -9999 }}>
-                    {item.ok ? " — done" : " — to do"}
-                  </span>
-                </div>
-                <div style={{ fontSize: 13, color: colors.muted, marginTop: 1 }}>{item.detail}</div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
+    <section style={{ background: colors.sky, color: colors.text, padding: "22px 24px 24px" }}>
+      <div style={{ ...capsStyle, color: colors.skyMuted }}>Invite code</div>
       <div
         style={{
-          borderTop: `1px solid ${colors.border}`,
-          marginTop: 4,
-          paddingTop: 14,
-          display: "flex",
-          gap: 16,
-          alignItems: "center",
-          flexWrap: "wrap",
+          fontSize: 52,
+          fontWeight: 400,
+          letterSpacing: "0.06em",
+          lineHeight: 1,
+          margin: "12px 0 10px",
         }}
       >
-        <QrCode value={url} />
-        <div style={{ flex: 1, minWidth: 180 }}>
-          <div style={{ fontSize: 13, color: colors.muted, marginBottom: 6 }}>
-            Share link — anyone with this can join
-          </div>
-          <div
-            style={{
-              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-              fontSize: 13,
-              color: colors.text,
-              wordBreak: "break-all",
-              marginBottom: 8,
-            }}
-          >
-            {url}
-          </div>
-          <div style={{ fontSize: 13, color: colors.muted }}>
-            Event code:{" "}
-            <span style={{ color: colors.text, fontWeight: 700, letterSpacing: "0.08em" }}>
-              {event.join_code}
-            </span>
-          </div>
-        </div>
+        {event.join_code}
       </div>
-
-      <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
-        <button type="button" onClick={() => void copy()} style={buttonStyle}>
-          {copied ? "Copied ✓" : "Copy link"}
+      <p style={{ fontSize: 13, color: colors.skyMuted, margin: 0, lineHeight: 1.5 }}>
+        Players open the link, tap their name and they are in. No account needed.
+      </p>
+      <div style={{ fontSize: 13, color: colors.skyMuted, wordBreak: "break-all", marginTop: 8 }}>
+        {url}
+      </div>
+      <div style={{ display: "flex", gap: 10, marginTop: 18, flexWrap: "wrap" }}>
+        <button type="button" onClick={() => void copy()} style={{ ...buttonStyle, flex: 1 }}>
+          {copied ? "Copied" : "Copy invite link"}
         </button>
         {canShare && (
           <button type="button" onClick={() => void share()} style={ghostButtonStyle}>
-            Share…
+            Share
           </button>
         )}
-        <Link to={`/e/${event.id}`} style={{ textDecoration: "none" }}>
-          <button type="button" style={ghostButtonStyle}>
-            Open scoring view
-          </button>
-        </Link>
       </div>
-    </Card>
+      <button
+        type="button"
+        onClick={() => setShowQr((v) => !v)}
+        aria-expanded={showQr}
+        style={{ ...linkStyle, color: colors.skyMuted, marginTop: 16 }}
+      >
+        {showQr ? "Hide QR code" : "Show QR code"}
+      </button>
+      {showQr && (
+        <div style={{ marginTop: 14 }}>
+          <QrCode value={url} />
+        </div>
+      )}
+    </section>
   );
 }

@@ -132,7 +132,54 @@ tee ratings/slopes, and actual HDCP ranks.
 stored localStorage state on users' phones (fine before the trip, destructive
 during it).
 
-## Design system (vintage country-club theme)
+## Design system: two languages during the redesign
+
+**New language (product surface: front door, sign in/up, join).** Tokens live
+in `src/theme/tokens.ts` (the one source; `main.tsx` also publishes them as
+`--tp-*` CSS variables). `src/product/ui.tsx` builds the primitives on them:
+pine green lead, burgundy accent, dusty-sky inset block, paper ground; Inter
+Tight (light headlines) + Instrument Serif italic, both self-hosted via
+`@fontsource`; hairline rows instead of cards; pill buttons in sentence case.
+The italic serif has a rule, written at the top of `ui.tsx`: it marks the
+answer (result, margin, status), once per screen at most, never on forms.
+Joining asks each player for their own handicap (`JoinPage.tsx`): required
+when adding yourself, and a prefilled confirm step after tapping a pre-entered
+name. It is written with `updateEventPlayer` under the existing rule that a
+player may edit their own claimed slot; the organizer can correct it inline on
+the roster. Once the first round starts a player can no longer change it (a
+database trigger, migration `lock_handicap_after_tee_off`); the organizer
+still can, and the join flow skips the confirm step. The one exception is a
+slot that has no handicap yet: its player can still enter it once after tee-off
+(migration `allow_first_handicap_after_tee_off`), and the join flow asks for it.
+
+The organizer screens follow it too: events list (with a "Playing in" list of
+events joined as a player, `listPlayingEvents`), new-event form, and the
+event dashboard, which is the "Set up event" hub (invite code on the sky block,
+always available; a readiness checklist whose lines jump to the section that
+fixes them; then the editable sections). Rows in those sections carry at most
+one filled pill (`smallButtonStyle`); every other row action is a quiet text
+action (`actionStyle`), and sections are titled with `SectionTitle`. The
+course list and scorecard editor (`CoursesPage.tsx`) use the same layout.
+
+**Tournament screens (board, rounds, scorecard) are on the new language too.**
+`src/index.css` keeps its old variable names (`--orange`, `--green`,
+`--blue-pale`, `--font-display`, `--font-serif`) but they now alias the tokens,
+so every v1 screen picked up the palette and Inter Tight. Italic is gone from
+those rules; use the `.answer` class for the one italic per screen (board
+margin, live match result). Navigation is `src/components/TournamentNav.tsx`,
+shared by `App.tsx` and `V1TournamentApp.tsx`: a Menu button opening a
+full-screen pine menu, plus a pinned "Score hole N" pill on browse screens
+while a round is active (it remembers the last match opened on this phone).
+There is no bottom tab bar. Rounds are collapsible rows; the round in play is
+open on the sky block. Team colours stored before the redesign are mapped to
+the palette at read time by `brandTeamColor` (no `STATE_VERSION` bump).
+
+**Working screens** (settings pages, draft, matchups, start round, player
+page) have a plain `.headline.page-title` and a quiet `.back-link`; their
+bodies are re-coloured but otherwise keep the old structure, as does the feed.
+The notes below describe the old vintage look and remain only as history.
+
+### Vintage country-club theme (v1 screens only)
 
 Inspired by retro golf-club branding (LWGC logo package / "FOUR!" social
 posts). Defined in `src/index.css`:
@@ -178,7 +225,7 @@ flowing once loaded. The SW never touches Supabase requests, so live sync still
 goes straight to the network when there's signal. `registerType: "autoUpdate"`
 means a new deploy refreshes every phone on its next load. Brand icons live in
 `public/` (`pwa-192`/`pwa-512`/`pwa-maskable-512`/`apple-touch-icon` — the
-checkered-flag motif in cream + burnt orange on forest green); regenerate them
+checkered-flag motif in cream + burgundy on pine); regenerate them
 with `node scripts/gen-icons.mjs` if the mark changes. Nothing to precache by hand:
 Workbox reads the built asset list, so new hashed files are covered automatically.
 

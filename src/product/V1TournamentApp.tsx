@@ -5,11 +5,9 @@ import {
   UNSAFE_LocationContext as LocationContext,
   UNSAFE_RouteContext as RouteContext,
   Link,
-  NavLink,
   Route,
   Routes,
   useLocation,
-  useNavigate,
 } from "react-router-dom";
 import type {
   Match,
@@ -20,8 +18,13 @@ import type {
 } from "../types";
 import { StoreContext, type StoreValue } from "../store/store";
 import { ConfirmProvider } from "../components/ConfirmDialog";
-import { PoleFlag } from "../components/CheckFlag";
-import { TrophyIcon, FlagIcon, GearIcon, TickerIcon } from "../components/Icons";
+import {
+  ScorePill,
+  TournamentHeader,
+  useRememberMatch,
+  type MenuItem,
+} from "../components/TournamentNav";
+import { brandTeamColor } from "../theme/tokens";
 import HomePage from "../pages/HomePage";
 import RoundsPage from "../pages/RoundsPage";
 import MatchPage from "../pages/MatchPage";
@@ -211,7 +214,7 @@ function buildState(d: ProductData): TournamentState {
     teams: [0, 1].map((i) => ({
       id: i === 0 ? "tA" : "tB",
       name: d.teams[i]?.name ?? (i === 0 ? "Team A" : "Team B"),
-      color: d.teams[i]?.color ?? TEAM_COLORS[i],
+      color: brandTeamColor(d.teams[i]?.color ?? TEAM_COLORS[i]),
     })),
     players,
     rounds,
@@ -225,70 +228,51 @@ function buildState(d: ProductData): TournamentState {
 // --- The v1 shell (App.tsx's chrome), inside the MemoryRouter ---------------
 
 function themeFor(pathname: string): string {
-  if (pathname.startsWith("/match")) return "theme-blue";
+  if (pathname.startsWith("/match/")) return "theme-blue";
   return "theme-green";
 }
 
+const MENU: MenuItem[] = [
+  { label: "Board", to: "/" },
+  { label: "Rounds", to: "/rounds" },
+  { label: "Feed", to: "/ticker" },
+];
+
 function V1Shell({ event, isOrganizer }: { event: EventRow; isOrganizer: boolean }) {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const showTabs =
-    !pathname.startsWith("/match") &&
-    !pathname.startsWith("/start") &&
-    !pathname.startsWith("/matchups") &&
-    !pathname.startsWith("/player") &&
-    !pathname.startsWith("/ticker");
-  const onTicker = pathname.startsWith("/ticker");
-  const back = !showTabs
-    ? pathname.startsWith("/player/")
-      ? { to: "/", label: "← Leaderboard" }
-      : pathname.startsWith("/ticker")
-        ? null // ticker uses history back below
-        : { to: "/rounds", label: "← Rounds" }
-    : null;
-
-  const initials = event.name
-    .split(/\s+/)
-    .map((w) => w[0] ?? "")
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  useRememberMatch();
+  const back = pathname.startsWith("/player/")
+    ? { to: "/", label: "← Board" }
+    : pathname.startsWith("/match") ||
+        pathname.startsWith("/start") ||
+        pathname.startsWith("/matchups")
+      ? { to: "/rounds", label: "← Rounds" }
+      : null;
+  const browse = back == null;
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
 
   return (
-    <div className={`app ${themeFor(pathname)} ${showTabs ? "" : "no-tabs"}`}>
-      <header className="topbar">
-        {back ? (
-          <Link className="badge topbar-back" to={back.to}>
-            {back.label}
-          </Link>
-        ) : onTicker ? (
-          <button type="button" className="badge topbar-back" onClick={() => navigate(-1)}>
-            ← Back
-          </button>
-        ) : (
-          <>
-            <div className="lockup" aria-label={event.name}>
-              <PoleFlag />
-              <span>{initials}</span>
-            </div>
-            <div className="wordmark">{event.name}</div>
-          </>
-        )}
-        <span className="spacer" />
-        <span className="sync online">● live</span>
-        <Link to="/ticker" className={`header-btn ${onTicker ? "active" : ""}`} aria-label="Activity ticker">
-          <TickerIcon />
-        </Link>
-        {isOrganizer && (
-          <a className="header-btn" href={`#/app/event/${event.id}`} aria-label="Manage event">
-            <GearIcon />
-          </a>
-        )}
-      </header>
+    <div className={`app ${themeFor(pathname)} ${browse ? "" : "no-tabs"}`}>
+      <TournamentHeader
+        title={event.name}
+        back={
+          back && (
+            <Link className="topbar-back" to={back.to}>
+              {back.label}
+            </Link>
+          )
+        }
+        status={<span className="sync online">Live</span>}
+        items={MENU}
+        secondary={
+          isOrganizer
+            ? [{ label: "Event setup and invite", href: `#/app/event/${event.id}` }]
+            : [{ label: "Tournament Pass home", href: "#/welcome" }]
+        }
+      />
 
       <main>
         <Routes>
@@ -302,26 +286,7 @@ function V1Shell({ event, isOrganizer }: { event: EventRow; isOrganizer: boolean
         </Routes>
       </main>
 
-      {showTabs && (
-        <nav className="tabbar">
-          <NavLink to="/" end>
-            <span className="tab-inner">
-              <span className="tab-icon">
-                <TrophyIcon />
-              </span>
-              <span className="tab-label">Leaderboard</span>
-            </span>
-          </NavLink>
-          <NavLink to="/rounds">
-            <span className="tab-inner">
-              <span className="tab-icon">
-                <FlagIcon />
-              </span>
-              <span className="tab-label">Rounds</span>
-            </span>
-          </NavLink>
-        </nav>
-      )}
+      {browse && <ScorePill />}
     </div>
   );
 }
