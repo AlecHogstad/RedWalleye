@@ -145,9 +145,10 @@ answer (result, margin, status), once per screen at most, never on forms.
 The organizer screens follow it too: events list, new-event form, and the
 event dashboard, which is the "Set up event" hub (invite code on the sky block,
 always available; a readiness checklist whose lines jump to the section that
-fixes them; then the editable sections). The sections themselves (rounds,
-house rules, teams and roster, pairings) and the course editor are only
-re-coloured so far.
+fixes them; then the editable sections). Rows in those sections carry at most
+one filled pill (`smallButtonStyle`); every other row action is a quiet text
+action (`actionStyle`), and sections are titled with `SectionTitle`. The
+course editor is only re-coloured so far.
 
 **Tournament screens (board, rounds, scorecard) are on the new language too.**
 `src/index.css` keeps its old variable names (`--orange`, `--green`,
@@ -162,9 +163,10 @@ There is no bottom tab bar. Rounds are collapsible rows; the round in play is
 open on the sky block. Team colours stored before the redesign are mapped to
 the palette at read time by `brandTeamColor` (no `STATE_VERSION` bump).
 
-**Still only re-coloured, not re-laid-out:** feed, settings pages, draft,
-matchups, start round, player page. The notes below describe the old vintage
-look and remain only as history for those screens' structure.
+**Working screens** (settings pages, draft, matchups, start round, player
+page) have a plain `.headline.page-title` and a quiet `.back-link`; their
+bodies are re-coloured but otherwise keep the old structure, as does the feed.
+The notes below describe the old vintage look and remain only as history.
 
 ### Vintage country-club theme (v1 screens only)
 

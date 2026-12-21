@@ -37,7 +37,7 @@ function useUpdateReady(): boolean {
 
 /** Pine leads everywhere; the scorecard sits on the dusty-sky block. */
 function themeFor(pathname: string): string {
-  if (pathname.startsWith("/match")) return "theme-blue";
+  if (pathname.startsWith("/match/")) return "theme-blue";
   return "theme-green";
 }
 

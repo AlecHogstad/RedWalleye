@@ -228,7 +228,7 @@ function buildState(d: ProductData): TournamentState {
 // --- The v1 shell (App.tsx's chrome), inside the MemoryRouter ---------------
 
 function themeFor(pathname: string): string {
-  if (pathname.startsWith("/match")) return "theme-blue";
+  if (pathname.startsWith("/match/")) return "theme-blue";
   return "theme-green";
 }
 

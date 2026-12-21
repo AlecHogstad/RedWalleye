@@ -76,7 +76,7 @@ export default function StartRoundPage() {
   return (
     <>
       <div className="section" style={{ paddingBottom: 0 }}>
-        <h2>Start {round.name}</h2>
+        <h1 className="headline page-title">Start {round.name}</h1>
         <p className="hint" style={{ padding: "6px 2px" }}>
           Pick the course and tees — they set every player's course handicap for
           this round.

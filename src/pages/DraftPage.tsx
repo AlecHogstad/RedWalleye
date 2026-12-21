@@ -42,7 +42,7 @@ export default function DraftPage() {
   return (
     <>
       <div className="section" style={{ paddingBottom: 0 }}>
-        <h2>Team Draft</h2>
+        <h1 className="headline page-title">Team draft</h1>
       </div>
 
       {!rostersEditable ? (

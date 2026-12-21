@@ -233,11 +233,9 @@ export default function PlayerPage() {
   return (
     <>
       <section className="section" style={{ paddingBottom: 0 }}>
-        <h2 className="row" style={{ gap: 10, alignItems: "center" }}>
+        <h1 className="headline page-title">{player.name}</h1>
+        <p className="hint row" style={{ gap: 8, padding: 0 }}>
           <span className="dot" style={{ background: team?.color }} />
-          {player.name}
-        </h2>
-        <p className="hint" style={{ marginTop: 2 }}>
           {team?.name ? `${team.name} · ` : ""}
           {player.handicap} hcp
         </p>

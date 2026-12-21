@@ -52,10 +52,10 @@ export default function SettingsResetPage() {
   return (
     <>
       <div className="section" style={{ paddingBottom: 0 }}>
-        <Link className="badge" to="/settings">
+        <Link className="back-link" to="/settings">
           ← Settings
         </Link>
-        <h2 style={{ marginTop: 10 }}>Reset app data</h2>
+        <h1 className="headline page-title">Reset app data</h1>
       </div>
 
       {syncStatus !== "local" && (

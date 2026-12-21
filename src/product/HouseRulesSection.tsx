@@ -4,7 +4,7 @@ import { SIDEGAME_REGISTRY, resolveSideGameRules } from "../scoring/sidegames";
 import { RuleCard } from "../pages/SettingsHouseRulesPage";
 import type { Format, HouseRules, Rules } from "../types";
 import { getEventHouseRules, saveEventHouseRules, type RoundWithGame } from "./api";
-import { Card, colors, serifItalicStyle, ghostButtonStyle } from "./ui";
+import { Card, colors, SectionTitle, actionStyle } from "./ui";
 
 // House rules (spec §6) — the same schema-driven controls as v1's House Rules
 // page, scoped to the formats this event actually plays plus the side games.
@@ -89,17 +89,17 @@ export default function HouseRulesSection({
     <Card>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <div>
-          <div style={{ fontSize: 15, fontWeight: 600 }}>House rules</div>
-          <div style={{ fontSize: 13, color: colors.muted, marginTop: 2 }}>
+          <SectionTitle>House rules</SectionTitle>
+          <div style={{ fontSize: 14, color: colors.text, marginTop: 10 }}>
             {summary}
             {!editable && " · locked"}
-            {saving && <span style={serifItalicStyle}> · saving…</span>}
+            {saving && " · saving…"}
           </div>
         </div>
         {rules !== null && (
           <button
             type="button"
-            style={{ ...ghostButtonStyle, fontSize: 12 }}
+            style={actionStyle}
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
           >
@@ -164,7 +164,7 @@ export default function HouseRulesSection({
           {editable && custom > 0 && (
             <button
               type="button"
-              style={{ ...ghostButtonStyle, fontSize: 12, marginTop: 14, color: colors.danger }}
+              style={{ ...actionStyle, paddingLeft: 0, marginTop: 14, color: colors.danger }}
               onClick={() => {
                 if (window.confirm("Reset every house rule to its default?")) commit(EMPTY);
               }}

@@ -11,10 +11,10 @@ export default function SettingsCoursesPage() {
   return (
     <>
       <div className="section" style={{ paddingBottom: 0 }}>
-        <Link className="badge" to="/settings">
+        <Link className="back-link" to="/settings">
           ← Settings
         </Link>
-        <h2 style={{ marginTop: 10 }}>Courses</h2>
+        <h1 className="headline page-title">Courses</h1>
         <div className="card">
           {state.courses.map((c) => (
             <button

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { updateEvent } from "./api";
 import type { EventRow } from "./types";
-import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle } from "./ui";
+import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle, SectionTitle, actionStyle } from "./ui";
 
 // Event details — name + planned player count. Editable while the event is a
 // draft (same "until the first round starts" gate as everything else on the
@@ -49,11 +49,11 @@ export default function EventDetailsCard({
   return (
     <Card>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>Details</div>
+        <SectionTitle>Details</SectionTitle>
         {editable && !editing && (
           <button
             type="button"
-            style={{ ...ghostButtonStyle, fontSize: 13 }}
+            style={actionStyle}
             onClick={() => {
               setName(event.name);
               setPlayers(String(event.expected_players ?? ""));

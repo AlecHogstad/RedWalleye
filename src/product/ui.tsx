@@ -140,6 +140,40 @@ export const linkStyle: CSSProperties = {
   textUnderlineOffset: 3,
 };
 
+/** A quiet text action on a row ("Edit", "Remove", "Rename"). Rows carry one
+ *  filled pill at most; everything else is one of these. */
+export const actionStyle: CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: "12px 0 12px 14px",
+  color: colors.text,
+  fontFamily: fonts.sans,
+  fontSize: 14,
+  fontWeight: 500,
+  cursor: "pointer",
+  textDecoration: "underline",
+  textUnderlineOffset: 3,
+  textDecorationThickness: 1,
+  whiteSpace: "nowrap",
+};
+
+/** The one filled action on a row ("Start round"). */
+export const smallButtonStyle: CSSProperties = {
+  ...buttonStyle,
+  padding: "10px 16px",
+  fontSize: 14,
+  whiteSpace: "nowrap",
+};
+
+/** Spaced-caps title for a section of a longer screen. */
+export function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <h2 style={{ ...capsStyle, color: colors.muted, margin: 0, fontFamily: fonts.sans }}>
+      {children}
+    </h2>
+  );
+}
+
 /** Full-height page. `center` vertically centers a narrow column (short
  *  states); otherwise content is top-aligned in a max-width column. */
 export function Page({
@@ -274,7 +308,7 @@ export function Rings({ cx = 330, cy = 330 }: { cx?: number; cy?: number }) {
  *  existing screens keep working.) */
 export function Card({ children }: { children: ReactNode }) {
   return (
-    <div style={{ borderTop: `1px solid ${colors.border}`, padding: "18px 0" }}>{children}</div>
+    <div style={{ borderTop: `1px solid ${colors.border}`, padding: "22px 0 26px" }}>{children}</div>
   );
 }
 

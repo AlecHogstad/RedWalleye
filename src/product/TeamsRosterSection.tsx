@@ -10,7 +10,7 @@ import {
   reinstateEventPlayer,
 } from "./api";
 import type { EventPlayer, EventRow, Team } from "./types";
-import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle } from "./ui";
+import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle, SectionTitle, actionStyle, smallButtonStyle } from "./ui";
 
 // Wizard step 3 — Teams & roster on the event dashboard. Two captain teams
 // (the engine is 2-team head-to-head; individual/N-team modes arrive with the
@@ -121,7 +121,7 @@ export default function TeamsRosterSection({
     if (
       !editable &&
       !window.confirm(
-        `Remove ${player.name}? If they've entered scores they'll be withdrawn instead — scores are kept and you can reinstate them.`,
+        `Remove ${player.name}? If they've entered scores they'll be withdrawn instead: scores are kept and you can reinstate them.`,
       )
     ) {
       return;
@@ -162,7 +162,7 @@ export default function TeamsRosterSection({
   return (
     <>
       <Card>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>Teams</div>
+        <SectionTitle>Teams</SectionTitle>
         {teams === null && !error && (
           <p style={{ color: colors.muted, fontSize: 14, margin: "10px 0 0" }}>Loading…</p>
         )}
@@ -191,7 +191,7 @@ export default function TeamsRosterSection({
                   autoFocus
                   required
                 />
-                <button type="submit" disabled={busy} style={{ ...buttonStyle, padding: "8px 14px" }}>
+                <button type="submit" disabled={busy} style={smallButtonStyle}>
                   Save
                 </button>
                 <button type="button" style={ghostButtonStyle} onClick={() => setEditingTeam(null)}>
@@ -200,7 +200,7 @@ export default function TeamsRosterSection({
               </form>
             ) : (
               <>
-                <div style={{ fontSize: 14 }}>
+                <div style={{ fontSize: 16, fontWeight: 500 }}>
                   {team.name}{" "}
                   <span style={{ color: colors.muted, fontSize: 13 }}>
                     · {active.filter((p) => p.team_id === team.id).length} players
@@ -209,7 +209,7 @@ export default function TeamsRosterSection({
                 {editable && (
                   <button
                     type="button"
-                    style={{ ...ghostButtonStyle, fontSize: 12 }}
+                    style={actionStyle}
                     onClick={() => {
                       setEditingTeam(team.id);
                       setTeamName(team.name);
@@ -226,12 +226,12 @@ export default function TeamsRosterSection({
 
       <Card>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-          <div style={{ fontSize: 15, fontWeight: 600 }}>Roster</div>
+          <SectionTitle>Roster</SectionTitle>
           <span style={{ color: colors.muted, fontSize: 13 }}>{countLabel} players</span>
         </div>
         <p style={{ color: colors.muted, fontSize: 13, lineHeight: 1.5, margin: "8px 0 0" }}>
-          Add names now or just share the link — players can add themselves and claim a
-          pre-entered name.
+          Add names now or just share the link. Players can add themselves or claim a
+          name you entered.
         </p>
 
         {players !== null &&
@@ -247,7 +247,7 @@ export default function TeamsRosterSection({
               }}
             >
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis" }}>
+                <div style={{ fontSize: 16, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis" }}>
                   {p.name}
                 </div>
                 <div style={{ color: colors.muted, fontSize: 12, marginTop: 1 }}>
@@ -257,7 +257,7 @@ export default function TeamsRosterSection({
               </div>
               <select
                 aria-label={`Team for ${p.name}`}
-                style={{ ...inputStyle, width: 130, padding: "8px 10px", fontSize: 13 }}
+                style={{ ...inputStyle, width: 124, padding: "8px 0", fontSize: 14, borderBottomColor: colors.border }}
                 value={p.team_id ?? ""}
                 disabled={!editable}
                 onChange={(e) => void assign(p.id, e.target.value || null)}
@@ -273,7 +273,7 @@ export default function TeamsRosterSection({
                 <button
                   type="button"
                   onClick={() => void remove(p)}
-                  style={{ ...ghostButtonStyle, fontSize: 12, color: colors.danger }}
+                  style={{ ...actionStyle, color: colors.danger }}
                 >
                   Remove
                 </button>
@@ -300,7 +300,7 @@ export default function TeamsRosterSection({
               <button
                 type="button"
                 onClick={() => void reinstate(p.id)}
-                style={{ ...ghostButtonStyle, fontSize: 12 }}
+                style={actionStyle}
               >
                 Reinstate
               </button>

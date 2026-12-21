@@ -16,7 +16,7 @@ import {
 import { Link } from "react-router-dom";
 import type { Course, Tee } from "./types";
 import { hasScorecard } from "./courses";
-import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle } from "./ui";
+import { Card, colors, inputStyle, labelStyle, buttonStyle, ghostButtonStyle, SectionTitle, actionStyle, smallButtonStyle } from "./ui";
 
 // Wizard step 2 — Rounds & courses, embedded in the event dashboard. The
 // wizard seeds N placeholder rounds; each gets its course + game format set
@@ -78,7 +78,7 @@ function RoundForm({
         {courses.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
-            {c.location ? ` — ${c.location}` : ""}
+            {c.location ? `, ${c.location}` : ""}
           </option>
         ))}
         <option value={NEW_COURSE}>+ Add a new course…</option>
@@ -243,10 +243,10 @@ export default function RoundsSection({
   return (
     <Card>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>Rounds</div>
+        <SectionTitle>Rounds</SectionTitle>
         {editable && open === null && (
-          <button type="button" style={{ ...ghostButtonStyle, fontSize: 13 }} onClick={() => setOpen("add")}>
-            + Add round
+          <button type="button" style={actionStyle} onClick={() => setOpen("add")}>
+            Add round
           </button>
         )}
       </div>
@@ -256,7 +256,7 @@ export default function RoundsSection({
       )}
       {rounds !== null && rounds.length === 0 && open !== "add" && (
         <p style={{ color: colors.muted, fontSize: 14, lineHeight: 1.6, margin: "12px 0 0" }}>
-          No rounds yet. Add one — each round gets a course and a game format.
+          No rounds yet. Each round gets a course and a game format.
         </p>
       )}
 
@@ -273,7 +273,7 @@ export default function RoundsSection({
               }}
             >
               <div>
-                <div style={{ fontSize: 15, fontWeight: 600 }}>
+                <div style={{ fontSize: 17, fontWeight: 500, letterSpacing: "-0.01em" }}>
                   Round {i + 1}
                   {game ? ` · ${formatLabel(game.type)}` : ""}
                 </div>
@@ -284,25 +284,25 @@ export default function RoundsSection({
                     marginTop: 2,
                   }}
                 >
-                  {configured ? courseName(round.course_id) : "Needs a course & format"}
+                  {configured ? courseName(round.course_id) : "Needs a course and format"}
                 </div>
                 {configured && round.course_id && !hasScorecard(tees, round.course_id) && (
                   <Link
                     to={`/app/courses/${round.course_id}`}
                     style={{ color: colors.danger, fontSize: 12, display: "block", marginTop: 2 }}
                   >
-                    No scorecard yet — add one →
+                    No scorecard yet. Add one
                   </Link>
                 )}
               </div>
               {open === null && (
-                <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", flex: "none" }}>
                   {configured && round.status === "pending" && (
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => void lifecycle(round.id, "start", `Round ${i + 1}`)}
-                      style={{ ...buttonStyle, padding: "8px 12px", fontSize: 12 }}
+                      style={smallButtonStyle}
                     >
                       Start round
                     </button>
@@ -312,7 +312,7 @@ export default function RoundsSection({
                       type="button"
                       disabled={busy}
                       onClick={() => void lifecycle(round.id, "finish", `Round ${i + 1}`)}
-                      style={{ ...ghostButtonStyle, fontSize: 12, color: colors.good }}
+                      style={actionStyle}
                     >
                       Finish round
                     </button>
@@ -322,14 +322,14 @@ export default function RoundsSection({
                       <button
                         type="button"
                         onClick={() => setOpen(round.id)}
-                        style={{ ...ghostButtonStyle, fontSize: 12 }}
+                        style={actionStyle}
                       >
                         {configured ? "Edit" : "Set up"}
                       </button>
                       <button
                         type="button"
                         onClick={() => void remove(round.id)}
-                        style={{ ...ghostButtonStyle, fontSize: 12, color: colors.danger }}
+                        style={{ ...actionStyle, color: colors.danger }}
                       >
                         Remove
                       </button>

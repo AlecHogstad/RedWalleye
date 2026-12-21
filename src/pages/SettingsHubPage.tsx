@@ -26,7 +26,7 @@ export default function SettingsHubPage() {
   return (
     <>
       <div className="section">
-        <h2>Settings</h2>
+        <h1 className="headline page-title">Settings</h1>
         <p className="hint" style={{ padding: "0 2px 8px" }}>
           Manage the trip setup — teams, players, and courses — plus the reset
           hatch when you need a clean slate.
