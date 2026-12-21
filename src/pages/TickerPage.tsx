@@ -249,7 +249,8 @@ export default function TickerPage() {
   return (
     <>
       <div className="section" style={{ paddingBottom: 0 }}>
-        <div className="segmented">
+        <h1 className="headline page-title">Feed</h1>
+        <div className="segmented" style={{ marginTop: 16 }}>
           <button
             className={`seg ${tab === "scorecard" ? "active" : ""}`}
             onClick={() => setTab("scorecard")}

@@ -142,7 +142,8 @@ Tight (light headlines) + Instrument Serif italic, both self-hosted via
 `@fontsource`; hairline rows instead of cards; pill buttons in sentence case.
 The italic serif has a rule, written at the top of `ui.tsx`: it marks the
 answer (result, margin, status), once per screen at most, never on forms.
-The organizer screens follow it too: events list, new-event form, and the
+The organizer screens follow it too: events list (with a "Playing in" list of
+events joined as a player, `listPlayingEvents`), new-event form, and the
 event dashboard, which is the "Set up event" hub (invite code on the sky block,
 always available; a readiness checklist whose lines jump to the section that
 fixes them; then the editable sections). Rows in those sections carry at most
@@ -214,7 +215,7 @@ flowing once loaded. The SW never touches Supabase requests, so live sync still
 goes straight to the network when there's signal. `registerType: "autoUpdate"`
 means a new deploy refreshes every phone on its next load. Brand icons live in
 `public/` (`pwa-192`/`pwa-512`/`pwa-maskable-512`/`apple-touch-icon` — the
-checkered-flag motif in cream + burnt orange on forest green); regenerate them
+checkered-flag motif in cream + burgundy on pine); regenerate them
 with `node scripts/gen-icons.mjs` if the mark changes. Nothing to precache by hand:
 Workbox reads the built asset list, so new hashed files are covered automatically.
 

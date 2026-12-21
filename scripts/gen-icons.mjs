@@ -1,6 +1,6 @@
 // Regenerate the PWA / favicon artwork in public/ from one source drawing:
-// the checkered-flag motif (cream + burnt orange checker on forest green),
-// matching the app's retro country-club theme. Rasterizes an inline SVG to
+// the checkered-flag motif (cream + burgundy checker on pine green),
+// matching the palette in src/theme/tokens.ts. Rasterizes an inline SVG to
 // PNG at each required size with headless Chromium (Playwright).
 //
 //   node scripts/gen-icons.mjs
@@ -13,7 +13,7 @@ import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 
 const PUB = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
-const GREEN = "#1e4a2b", CREAM = "#f4eddb", ORANGE = "#de4f2c";
+const GREEN = "#2b4535", CREAM = "#f6f0e0", ORANGE = "#6e2433"; // pine, cream, burgundy (src/theme/tokens.ts)
 
 // The artwork in a 512 viewBox. `scale` pulls it toward center for the
 // maskable safe zone; `radius` rounds the plate (favicon only).
