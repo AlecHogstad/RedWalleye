@@ -146,7 +146,9 @@ Joining asks each player for their own handicap (`JoinPage.tsx`): required
 when adding yourself, and a prefilled confirm step after tapping a pre-entered
 name. It is written with `updateEventPlayer` under the existing rule that a
 player may edit their own claimed slot; the organizer can correct it inline on
-the roster.
+the roster. Once the first round starts a player can no longer change it (a
+database trigger, migration `lock_handicap_after_tee_off`); the organizer
+still can, and the join flow skips the confirm step.
 
 The organizer screens follow it too: events list (with a "Playing in" list of
 events joined as a player, `listPlayingEvents`), new-event form, and the

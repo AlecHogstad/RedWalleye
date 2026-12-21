@@ -34,7 +34,8 @@ import {
 // Players enter their own handicap as they join: required when adding
 // yourself, and a confirm step after tapping a pre-entered name (prefilled
 // with whatever the organizer put down). The organizer can still correct it
-// on the roster.
+// on the roster. The confirm step only appears before the first round starts:
+// after that a player's handicap is locked and only the organizer changes it.
 
 /** Parse a handicap index. Throws a readable message when it isn't one. */
 function parseHandicap(raw: string): number {
@@ -113,6 +114,12 @@ export default function JoinPage() {
     setError(null);
     try {
       const res = await claimSlot(code, entry.id, withPin);
+      // Once the first round has started, handicaps are locked for players
+      // (the database enforces it), so there is nothing to ask.
+      if (info?.event.status !== "draft") {
+        finish(res.player_id, entry.name, res.rejoin_pin);
+        return;
+      }
       // Prefill with what the organizer entered, if anything. Not being able
       // to read it is fine: the player types theirs either way.
       let current = "";
