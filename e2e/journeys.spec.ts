@@ -182,7 +182,7 @@ test.describe("scoring", () => {
     }
     await page.getByRole("button", { name: "Add a stroke for Hunter" }).click();
     await expect(stepperValue(page, 0)).toContainText("3"); // hole 12 is a par 3
-    await expect.poll(() => mock.db.scores.some((s) => s.hole_number === 12)).toBe(true);
+    await expect.poll(() => mock.db.scores.some((s) => s.round_id === "s-r2" && s.hole_number === 12)).toBe(true);
     await refocus(other);
     await expect(stepperValue(other, 0)).toContainText("3");
   });

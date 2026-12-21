@@ -145,23 +145,27 @@ whole table every 15 seconds.
 
 ## Known defects pinned by tests
 
-`e2e/known-defects.spec.ts` states the wanted behaviour for four of the
-findings above and marks each as expected to fail. The suite goes red when one
-starts passing, which is the cue to remove the mark.
+`e2e/known-defects.spec.ts` states the wanted behaviour for a finding and
+marks it as expected to fail. The suite goes red when one starts passing,
+which is the cue to remove the mark.
 
-| Test | Fixed in |
+| Test | Status |
 |---|---|
-| Score entered offline is still there once signal returns | Phase 2 |
-| Score entered offline survives closing and reopening the app | Phase 2 |
-| Status badge reflects a lost connection | Phase 2 |
-| Every score loads past 1,000 rows | Phase 3 |
+| Score entered offline is still there once signal returns | fixed in Phase 2, now in `e2e/offline.spec.ts` |
+| Score entered offline survives closing and reopening the app | fixed in Phase 2, now in `e2e/offline.spec.ts` |
+| Status badge reflects a lost connection | fixed in Phase 2, now in `e2e/offline.spec.ts` |
+| Every score loads past 1,000 rows | open, Phase 3 |
 
-## Targets the later phases are held to
+## Progress against the targets
 
-| Metric | Baseline | Target |
-|---|---|---|
-| Idle requests per phone per minute | 40 | 4 or fewer |
-| Requests per score tap | 2 | 1 |
-| Writes for four quick taps | 4 | 1 |
-| Scores lost in the offline scenario | 4 of 4 | 0 |
-| Scores delivered, 2,304-row event | 1,000 | 2,304 |
+`baseline.json` stays as the Phase 0 record. Each phase adds a column here
+from its own `npm run perf:baseline` run.
+
+| Metric | Baseline | After Phase 2 | Target |
+|---|---|---|---|
+| Idle requests per phone per minute | 40 | 40 | 4 or fewer |
+| Requests per score tap | 2 | 1 | 1 |
+| Writes for four quick taps | 4 | 1 | 1 |
+| Scores lost in the offline scenario | 4 of 4 | 0 of 4 | 0 |
+| Scores delivered, 2,304-row event | 1,000 | 1,000 | 2,304 |
+| JavaScript bundle, gzipped | 186.1 kB | 188.5 kB | smaller initial load |

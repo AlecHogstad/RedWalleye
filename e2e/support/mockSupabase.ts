@@ -52,6 +52,11 @@ export class MockSupabase {
   maxRows = 1000;
   /** When true every request fails at the network, as with no signal. */
   offline = false;
+  /** When true, reads work but score writes fail at the network: a weak
+   *  signal that loads pages and drops uploads. */
+  dropScoreWrites = false;
+  /** Return true for a score row the server should refuse (as a policy would). */
+  refuseScore: ((row: Record<string, unknown>) => boolean) | null = null;
   /** Requests refused while offline (or aimed at a real host). */
   dropped: string[] = [];
   private seq = 0;
@@ -65,7 +70,9 @@ export class MockSupabase {
   async attach(context: BrowserContext) {
     await context.route(/https:\/\/[^/]*supabase\.co\//, (route) => {
       const host = new URL(route.request().url()).host;
-      if (host !== new URL(FAKE_URL).host || this.offline) {
+      const req = route.request();
+      const scoreWrite = req.method() === "POST" && new URL(req.url()).pathname.endsWith("/scores");
+      if (host !== new URL(FAKE_URL).host || this.offline || (scoreWrite && this.dropScoreWrites)) {
         this.dropped.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
         return route.abort("internetdisconnected");
       }
@@ -179,6 +186,13 @@ export class MockSupabase {
         rows = rows.filter((r) => set.has(String(r[key])));
       } else if (value === "is.null") rows = rows.filter((r) => r[key] == null);
       else if (value === "not.is.null") rows = rows.filter((r) => r[key] != null);
+    }
+
+    if (method === "POST" && table === "scores" && this.refuseScore) {
+      const posted = req.postDataJSON() as Row | Row[];
+      if ((Array.isArray(posted) ? posted : [posted]).some(this.refuseScore)) {
+        return this.reply(route, entry, { message: "new row violates row-level security policy for table \"scores\"", code: "42501" }, 403);
+      }
     }
 
     if (method === "PATCH") {

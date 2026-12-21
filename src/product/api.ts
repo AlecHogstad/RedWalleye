@@ -812,34 +812,57 @@ export async function listScores(roundIds: string[]): Promise<Score[]> {
   return (data ?? []) as Score[];
 }
 
-/** Write one hole. Upserts on (round_player_id, hole_number); null strokes
- *  clears the hole. RLS: a player may write their own row, the organizer
- *  anyone's. */
-export async function upsertScore(args: {
+/** True when an error means "could not reach the server" rather than "the
+ *  server said no". Browsers word a failed fetch differently. */
+export function isNetworkError(message: string): boolean {
+  return /failed to fetch|networkerror|load failed|network request failed|fetch failed|timed? ?out/i.test(message);
+}
+
+/** The signed-in user's id from the session kept on this phone. No network
+ *  request, so it works with no signal. */
+export async function localUserId(): Promise<string | null> {
+  const client = getProductClient();
+  if (!client) return null;
+  const { data } = await client.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
+export interface ScoreWrite {
   roundId: string;
   roundPlayerId: string;
   hole: number;
   strokes: number | null;
-}): Promise<Score> {
+}
+
+/** Write any number of holes in one request. Upserts on
+ *  (round_player_id, hole_number); null strokes clears a hole. RLS: any
+ *  member of the round's event may write. `retry` tells the caller whether
+ *  trying again later can help (no signal, server trouble) or not (refused). */
+export async function upsertScores(
+  writes: ScoreWrite[],
+  uid: string | null,
+): Promise<{ ok: true; rows: Score[] } | { ok: false; retry: boolean; message: string }> {
   const client = getProductClient();
-  if (!client) throw new Error("Supabase project not configured.");
-  const uid = await currentUserId();
-  const { data, error } = await client
+  if (!client) return { ok: false, retry: false, message: "Supabase project not configured." };
+  const { data, error, status } = await client
     .from("scores")
     .upsert(
-      {
-        round_id: args.roundId,
-        round_player_id: args.roundPlayerId,
-        hole_number: args.hole,
-        strokes: args.strokes,
+      writes.map((w) => ({
+        round_id: w.roundId,
+        round_player_id: w.roundPlayerId,
+        hole_number: w.hole,
+        strokes: w.strokes,
         updated_by: uid,
-      },
+      })),
       { onConflict: "round_player_id,hole_number" },
     )
-    .select()
-    .single();
-  if (error) throw new Error(error.message);
-  return data as Score;
+    .select();
+  if (!error) return { ok: true, rows: (data ?? []) as Score[] };
+  // No status, a server error, a timeout or throttling: worth another try.
+  // An expired session (401) refreshes itself, so that is retried too.
+  const retry =
+    !status || status >= 500 || status === 401 || status === 408 || status === 429 || isNetworkError(error.message);
+  return { ok: false, retry, message: error.message };
 }
 
 /** Save a round's match pairings (organizer only via can_manage_round).

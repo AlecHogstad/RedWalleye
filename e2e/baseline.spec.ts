@@ -116,18 +116,21 @@ test("requests per score tap", async ({ page, backend }) => {
   const tap = page.getByRole("button", { name: "Add a stroke for Hunter" });
   const mine = () => mock.log.filter((r) => r.target === "scores" && r.method === "POST" || r.target === "user");
 
+  const writes = () => mock.log.filter((r) => r.target === "scores" && r.method === "POST").length;
+
   mock.clearLog();
   await tap.click();
-  await expect.poll(() => mock.log.some((r) => r.target === "scores" && r.method === "POST")).toBe(true);
+  await expect.poll(writes).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
   record("tap.requests.single", mine().length);
 
   // Par to a 7 on a par 3: four more quick taps for one intended score.
   mock.clearLog();
   for (let i = 0; i < 4; i += 1) await tap.click();
-  await expect.poll(() => mock.log.filter((r) => r.target === "scores" && r.method === "POST").length).toBe(4);
-  await page.waitForTimeout(300);
+  await expect.poll(writes).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
   record("tap.requests.fourQuickTaps", mine().length);
-  record("tap.writes.fourQuickTaps", mock.log.filter((r) => r.target === "scores" && r.method === "POST").length);
+  record("tap.writes.fourQuickTaps", writes());
 });
 
 for (const [name, make, eventId, total] of [
@@ -151,10 +154,10 @@ test("offline behaviour", async ({ page, backend }) => {
   mock.offline = true;
   const players = ["Hunter", "Dave", "Mike", "Sully"];
   for (const p of players) await page.getByRole("button", { name: `Add a stroke for ${p}` }).click();
-  await expect.poll(() => mock.dropped.filter((r) => r.startsWith("POST") && r.endsWith("/scores")).length).toBe(4);
+  await expect.poll(() => mock.dropped.filter((r) => r.startsWith("POST") && r.endsWith("/scores")).length).toBeGreaterThan(0);
   mock.offline = false;
   await refocus(page);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(2500);
   const kept = mock.db.scores.filter((s) => s.round_id === "s-r2" && s.hole_number === 12).length;
   record("offline.scoresEntered", players.length);
   record("offline.scoresLostAfterReconnect", players.length - kept);

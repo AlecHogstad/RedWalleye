@@ -250,6 +250,20 @@ removed. `docs/performance/baseline.md` records the Phase 0 numbers and
 `.github/workflows/ci.yml` runs unit tests, the build and the journeys on every
 pull request.
 
+## Offline scoring on product events
+
+Scores entered on a product event (`/e/:eventId`) go through
+`src/product/scoreQueue.ts` (unit-tested in `scoreQueue.test.ts`): stored in
+`localStorage` first, shown at once, sent in one batched request after a
+400 ms pause, and retried until the server confirms. `V1TournamentApp.tsx`
+lays the queue over the server data (`queue.overlay`) so a refresh never wipes
+an unsent score, keeps the last loaded event in `localStorage` so it opens
+with no signal, and drives the header badge (Live / Saving / Offline / Not
+saved) and the `.save-note` line under it. Only scores are queued; round
+start/finish and pairings still need signal. Between two phones the last
+write to reach the server wins (no server revision yet). Details and limits:
+`docs/architecture.md`. Don't write scores any other way.
+
 ## Decisions already made (don't relitigate without asking Alec)
 
 - Started local-first; live sync added via Alec's existing Supabase
