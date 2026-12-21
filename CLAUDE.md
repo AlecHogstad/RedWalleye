@@ -142,8 +142,12 @@ Tight (light headlines) + Instrument Serif italic, both self-hosted via
 `@fontsource`; hairline rows instead of cards; pill buttons in sentence case.
 The italic serif has a rule, written at the top of `ui.tsx`: it marks the
 answer (result, margin, status), once per screen at most, never on forms.
-The event dashboard and events list inherit the tokens but are not yet laid
-out to the new designs.
+The organizer screens follow it too: events list, new-event form, and the
+event dashboard, which is the "Set up event" hub (invite code on the sky block,
+always available; a readiness checklist whose lines jump to the section that
+fixes them; then the editable sections). The sections themselves (rounds,
+house rules, teams and roster, pairings) and the course editor are only
+re-coloured so far.
 
 **Tournament screens (board, rounds, scorecard) are on the new language too.**
 `src/index.css` keeps its old variable names (`--orange`, `--green`,

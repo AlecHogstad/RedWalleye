@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { createEvent } from "./api";
-import { Page, Card, colors, displayStyle, inputStyle, labelStyle, buttonStyle, ghostButtonStyle } from "./ui";
+import { Screen, TopBar, colors, headlineStyle, inputStyle, labelStyle, buttonStyle } from "./ui";
 
 // Wizard step 1 — Basics: name + how many players + how many rounds. Writes
 // the draft `events` row plus N placeholder rounds the moment this completes
@@ -46,22 +46,15 @@ export default function NewEventWizard() {
   };
 
   return (
-    <Page>
-      <button
-        type="button"
-        onClick={() => navigate("/app")}
-        style={{ ...ghostButtonStyle, marginBottom: 20 }}
-      >
-        ← Cancel
-      </button>
+    <Screen>
+      <TopBar back={{ to: "/app", label: "Cancel" }} right="Tournament Pass" />
+      <div style={{ padding: "20px 24px 40px" }}>
+        <h1 style={headlineStyle}>New event</h1>
+        <p style={{ color: colors.muted, fontSize: 14, lineHeight: 1.5, margin: "14px 0 28px" }}>
+          Just the basics. You get the invite link straight away, and all of this
+          stays editable until the first round starts.
+        </p>
 
-      <h1 style={{ ...displayStyle, fontSize: 24, margin: "0 0 4px" }}>New event</h1>
-      <p style={{ color: colors.muted, fontSize: 14, margin: "0 0 20px" }}>
-        The basics — all of this stays editable until your first round starts, and
-        your share link works right away.
-      </p>
-
-      <Card>
         <form onSubmit={submit}>
           <label style={{ ...labelStyle, marginTop: 0 }} htmlFor="ev-name">
             Event name
@@ -109,7 +102,7 @@ export default function NewEventWizard() {
             </div>
           </div>
           <p style={{ color: colors.muted, fontSize: 12, margin: "8px 0 0", lineHeight: 1.5 }}>
-            Each round's course and game format are set on the next screen.
+            You pick each round's course and format on the next screen.
           </p>
 
           {error && (
@@ -130,7 +123,7 @@ export default function NewEventWizard() {
             {busy ? "Creating…" : "Create event"}
           </button>
         </form>
-      </Card>
-    </Page>
+      </div>
+    </Screen>
   );
 }
