@@ -151,6 +151,41 @@ a {
 .sync.offline {
   opacity: 0.5;
 }
+.topbar-stack {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.topbar-stack .topbar {
+  position: static;
+}
+/* One line under the header when saving needs the golfer's attention. */
+.save-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 10px 24px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--tp-muted);
+  background: var(--tp-cream);
+  border-bottom: 1px solid var(--tp-line);
+}
+.save-note.warn {
+  color: var(--tp-burgundy);
+}
+.save-note button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .menu-btn {
   flex: none;
   border: 1px solid currentColor;

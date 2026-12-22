@@ -24,6 +24,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # vitest — scoring engine unit tests
 npm run build    # tsc -b && vite build → dist/
+npm run test:e2e # Playwright journeys against the build, mocked backend
 ```
 
 Deploys automatically: `.github/workflows/deploy.yml` builds, tests, and
@@ -216,18 +217,64 @@ DDL to run in the Supabase SQL editor is in the header comment of
 
 ## Offline & install (PWA)
 
-`vite-plugin-pwa` (config in `vite.config.ts`) makes the app installable and
-**cold-start offline** — a Workbox service worker precaches the whole app shell
-(JS, CSS, the self-hosted `@fontsource` woff2 fonts, icons, manifest) so it opens
-with zero bars at the tee box. This is separate from and complements the sync
-write-queue: the SW gets the app *loaded* offline; the queue keeps *scores*
-flowing once loaded. The SW never touches Supabase requests, so live sync still
-goes straight to the network when there's signal. `registerType: "autoUpdate"`
-means a new deploy refreshes every phone on its next load. Brand icons live in
-`public/` (`pwa-192`/`pwa-512`/`pwa-maskable-512`/`apple-touch-icon` — the
-checkered-flag motif in cream + burgundy on pine); regenerate them
-with `node scripts/gen-icons.mjs` if the mark changes. Nothing to precache by hand:
-Workbox reads the built asset list, so new hashed files are covered automatically.
+`vite-plugin-pwa` (config in `vite.config.ts`) gives the app a manifest and
+icons, so it can be added to a home screen. **It does not start offline.** The
+plugin runs in `selfDestroying` mode: the service worker it ships only
+unregisters the earlier precaching worker and clears its caches, because that
+worker pinned phones to stale builds during testing. An app that is already
+open keeps working with no signal (the legacy sync queue holds the writes); a
+cold start needs a connection. Bringing precaching back needs a forced-update
+guard first. Brand icons live in `public/` (`pwa-192`/`pwa-512`/
+`pwa-maskable-512`/`apple-touch-icon`, the checkered-flag motif in cream +
+burgundy on pine); regenerate them with `node scripts/gen-icons.mjs` if the
+mark changes.
+
+## Browser tests and the performance baseline
+
+`e2e/` holds Playwright tests that drive the real production build with the
+backend faked at the network layer, so they never touch a live database
+(`e2e/support/mockSupabase.ts`; generated tournaments in
+`e2e/support/fixtures.ts`). The mock applies no access rules: it is not
+evidence about permissions.
+
+```bash
+npm run test:e2e        # journeys: sign up, create, join, start, score, finish
+npm run perf:baseline   # request counts, payloads, bundle size -> docs/performance/latest.json
+npm run typecheck:e2e
+```
+
+`e2e/known-defects.spec.ts` states wanted behaviour that fails today, each
+marked `test.fail`; when a fix lands the suite goes red until the mark is
+removed. `docs/performance/baseline.md` records the Phase 0 numbers and
+`docs/architecture.md` the current shape of the two data layers.
+`.github/workflows/ci.yml` runs unit tests, the build and the journeys on every
+pull request.
+
+## Refreshing a product event
+
+`V1TournamentApp.tsx` refreshes every 15 s, on focus and on reconnect with
+one request: the `event_changes(event, since)` database function (migration
+`20261222001400_score_changes_feed.sql`, security invoker, so row-level
+security decides what comes back). It returns the small tables whole and only
+scores changed since `since`; the phone merges them into the scores it holds
+and reads every score again each five minutes. A trigger stamps
+`scores.updated_at` on every write, which is what makes "changed since" work.
+If the database lacks the function the app reads the tables instead (paged
+past 1,000 rows), so client and migration can ship in either order.
+
+## Offline scoring on product events
+
+Scores entered on a product event (`/e/:eventId`) go through
+`src/product/scoreQueue.ts` (unit-tested in `scoreQueue.test.ts`): stored in
+`localStorage` first, shown at once, sent in one batched request after a
+400 ms pause, and retried until the server confirms. `V1TournamentApp.tsx`
+lays the queue over the server data (`queue.overlay`) so a refresh never wipes
+an unsent score, keeps the last loaded event in `localStorage` so it opens
+with no signal, and drives the header badge (Live / Saving / Offline / Not
+saved) and the `.save-note` line under it. Only scores are queued; round
+start/finish and pairings still need signal. Between two phones the last
+write to reach the server wins (no server revision yet). Details and limits:
+`docs/architecture.md`. Don't write scores any other way.
 
 ## Decisions already made (don't relitigate without asking Alec)
 

@@ -327,6 +327,29 @@ export async function listEventRounds(eventId: string): Promise<RoundWithGame[]>
   }));
 }
 
+/** An event's rounds and its house rules together. Both come out of the
+ *  `games` table, so the live event screen reads it once instead of twice. */
+export async function listEventRoundsAndRules(
+  eventId: string,
+): Promise<{ rounds: RoundWithGame[]; houseRules: HouseRules | null }> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+
+  const [roundsRes, gamesRes] = await Promise.all([
+    client
+      .from("rounds")
+      .select()
+      .eq("event_id", eventId)
+      .order("round_date", { ascending: true, nullsFirst: false })
+      .order("created_at", { ascending: true }),
+    client.from("games").select().eq("event_id", eventId).order("created_at"),
+  ]);
+  if (roundsRes.error) throw new Error(roundsRes.error.message);
+  if (gamesRes.error) throw new Error(gamesRes.error.message);
+
+  return splitGames((roundsRes.data ?? []) as Round[], (gamesRes.data ?? []) as Game[]);
+}
+
 export interface NewRoundInput {
   eventId: string;
   courseId: string;
@@ -792,54 +815,172 @@ export async function finishRound(roundId: string): Promise<Round> {
   return data as Round;
 }
 
-/** Round enrollments for a set of rounds (maps round_player → event_player). */
-export async function listRoundPlayers(roundIds: string[]): Promise<RoundPlayer[]> {
+/** Rows asked for per request. The API also caps a response on its side
+ *  (1,000 by default), so a table that can grow past that is read in pages. */
+const PAGE_ROWS = 1000;
+
+/** Read every row a query matches, however many pages that takes. Pages are
+ *  keyed on `id` (each starts after the last id seen) rather than on an
+ *  offset, so a row written while we read cannot shift the pages, and a
+ *  server cap smaller than PAGE_ROWS still works: we stop when the count the
+ *  server reported is reached or a page comes back empty. */
+async function fetchAllByRound<T extends { id: string }>(table: "round_players" | "scores", roundIds: string[]): Promise<T[]> {
   if (roundIds.length === 0) return [];
   const client = getProductClient();
   if (!client) throw new Error("Supabase project not configured.");
-  const { data, error } = await client.from("round_players").select().in("round_id", roundIds);
-  if (error) throw new Error(error.message);
-  return (data ?? []) as RoundPlayer[];
+  const out: T[] = [];
+  let total: number | null = null;
+  let after: string | null = null;
+  for (;;) {
+    let query = client
+      .from(table)
+      .select("*", after === null ? { count: "exact" } : undefined)
+      .in("round_id", roundIds)
+      .order("id", { ascending: true })
+      .limit(PAGE_ROWS);
+    if (after !== null) query = query.gt("id", after);
+    const { data, error, count } = await query;
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as T[];
+    if (after === null) total = count ?? null;
+    out.push(...page);
+    if (page.length === 0) break;
+    if (total !== null ? out.length >= total : page.length < PAGE_ROWS) break;
+    after = page[page.length - 1].id;
+  }
+  return out;
+}
+
+/** Round enrollments for a set of rounds (maps round_player → event_player). */
+export async function listRoundPlayers(roundIds: string[]): Promise<RoundPlayer[]> {
+  return fetchAllByRound<RoundPlayer>("round_players", roundIds);
 }
 
 /** All scores for a set of rounds (leaderboard + scorecards read this). */
 export async function listScores(roundIds: string[]): Promise<Score[]> {
-  if (roundIds.length === 0) return [];
-  const client = getProductClient();
-  if (!client) throw new Error("Supabase project not configured.");
-  const { data, error } = await client.from("scores").select().in("round_id", roundIds);
-  if (error) throw new Error(error.message);
-  return (data ?? []) as Score[];
+  return fetchAllByRound<Score>("scores", roundIds);
 }
 
-/** Write one hole. Upserts on (round_player_id, hole_number); null strokes
- *  clears the hole. RLS: a player may write their own row, the organizer
- *  anyone's. */
-export async function upsertScore(args: {
+/** What `event_changes` returns: the small tables whole, plus the scores
+ *  changed since the time asked for (all of them when none was given). */
+export interface EventChanges {
+  serverTime: string;
+  event: EventRow;
+  teams: Team[];
+  players: EventPlayer[];
+  rounds: RoundWithGame[];
+  houseRules: HouseRules | null;
+  roundPlayers: RoundPlayer[];
+  scores: Score[];
+}
+
+/** Pair each round with its game and pick out the event's house rules. */
+function splitGames(rounds: Round[], games: Game[]): { rounds: RoundWithGame[]; houseRules: HouseRules | null } {
+  const gameByRound = new Map<string, Game>();
+  for (const g of games) {
+    if (g.round_id) gameByRound.set(g.round_id, g);
+  }
+  const rules = games.find((g) => g.round_id === null && g.type === HOUSE_RULES_TYPE);
+  const cfg = (rules?.config_json ?? {}) as Partial<HouseRules>;
+  return {
+    rounds: rounds.map((round) => ({ round, game: gameByRound.get(round.id) ?? null })),
+    houseRules: rules ? { formats: cfg.formats ?? {}, sideGames: cfg.sideGames ?? {} } : null,
+  };
+}
+
+/** The live event screen's whole refresh in one request (migration
+ *  …001400). `since` is the `serverTime` of an earlier answer; leave it out
+ *  for every score. Row-level security applies as for direct reads.
+ *  - "denied": the event does not exist or this user may not read it.
+ *  - "unsupported": the database does not have the function yet, so the
+ *    caller should read the tables instead. */
+export async function getEventChanges(
+  eventId: string,
+  since: string | null,
+): Promise<{ status: "ok"; changes: EventChanges } | { status: "denied" } | { status: "unsupported" }> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+  const { data, error, status } = await client.rpc("event_changes", { p_event_id: eventId, p_since: since });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883" || status === 404) return { status: "unsupported" };
+    throw new Error(error.message);
+  }
+  if (!data) return { status: "denied" };
+  const raw = data as {
+    server_time: string;
+    event: EventRow;
+    teams: Team[];
+    players: EventPlayer[];
+    rounds: Round[];
+    games: Game[];
+    round_players: RoundPlayer[];
+    scores: Score[];
+  };
+  return {
+    status: "ok",
+    changes: {
+      serverTime: raw.server_time,
+      event: raw.event,
+      teams: raw.teams,
+      players: raw.players,
+      ...splitGames(raw.rounds, raw.games),
+      roundPlayers: raw.round_players,
+      scores: raw.scores,
+    },
+  };
+}
+
+/** True when an error means "could not reach the server" rather than "the
+ *  server said no". Browsers word a failed fetch differently. */
+export function isNetworkError(message: string): boolean {
+  return /failed to fetch|networkerror|load failed|network request failed|fetch failed|timed? ?out/i.test(message);
+}
+
+/** The signed-in user's id from the session kept on this phone. No network
+ *  request, so it works with no signal. */
+export async function localUserId(): Promise<string | null> {
+  const client = getProductClient();
+  if (!client) return null;
+  const { data } = await client.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
+export interface ScoreWrite {
   roundId: string;
   roundPlayerId: string;
   hole: number;
   strokes: number | null;
-}): Promise<Score> {
+}
+
+/** Write any number of holes in one request. Upserts on
+ *  (round_player_id, hole_number); null strokes clears a hole. RLS: any
+ *  member of the round's event may write. `retry` tells the caller whether
+ *  trying again later can help (no signal, server trouble) or not (refused). */
+export async function upsertScores(
+  writes: ScoreWrite[],
+  uid: string | null,
+): Promise<{ ok: true; rows: Score[] } | { ok: false; retry: boolean; message: string }> {
   const client = getProductClient();
-  if (!client) throw new Error("Supabase project not configured.");
-  const uid = await currentUserId();
-  const { data, error } = await client
+  if (!client) return { ok: false, retry: false, message: "Supabase project not configured." };
+  const { data, error, status } = await client
     .from("scores")
     .upsert(
-      {
-        round_id: args.roundId,
-        round_player_id: args.roundPlayerId,
-        hole_number: args.hole,
-        strokes: args.strokes,
+      writes.map((w) => ({
+        round_id: w.roundId,
+        round_player_id: w.roundPlayerId,
+        hole_number: w.hole,
+        strokes: w.strokes,
         updated_by: uid,
-      },
+      })),
       { onConflict: "round_player_id,hole_number" },
     )
-    .select()
-    .single();
-  if (error) throw new Error(error.message);
-  return data as Score;
+    .select();
+  if (!error) return { ok: true, rows: (data ?? []) as Score[] };
+  // No status, a server error, a timeout or throttling: worth another try.
+  // An expired session (401) refreshes itself, so that is retried too.
+  const retry =
+    !status || status >= 500 || status === 401 || status === 408 || status === 429 || isNetworkError(error.message);
+  return { ok: false, retry, message: error.message };
 }
 
 /** Save a round's match pairings (organizer only via can_manage_round).

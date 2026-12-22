@@ -36,22 +36,23 @@ import { FORMAT_REGISTRY } from "../scoring/formats";
 import type { Format, HouseRules } from "../types";
 import {
   ensureSession,
-  currentUserId,
   getEventById,
   listTeams,
   listEventPlayers,
-  listEventRounds,
+  listEventRoundsAndRules,
+  getEventChanges,
   listCourses,
   listTees,
   listRoundPlayers,
   listScores,
-  getEventHouseRules,
   startRound as apiStartRound,
   finishRound as apiFinishRound,
   reopenRound as apiReopenRound,
   setRoundCourse,
   updateRoundMatches,
-  upsertScore,
+  upsertScores,
+  localUserId,
+  isNetworkError,
   type RoundWithGame,
 } from "./api";
 import type {
@@ -65,6 +66,7 @@ import type {
   Tee,
 } from "./types";
 import { teeIdForName, teeNameForRound, toCourseDef } from "./courses";
+import { ScoreQueue } from "./scoreQueue";
 import { Page, Card, colors, displayStyle } from "./ui";
 
 // ============================================================================
@@ -78,6 +80,60 @@ import { Page, Card, colors, displayStyle } from "./ui";
 // ============================================================================
 
 const POLL_MS = 15_000;
+/** How long this phone trusts its copy of the course list before re-reading it. */
+const STATIC_MAX_AGE_MS = 5 * 60_000;
+/** A refresh asks only for scores changed since the last one. Every so often
+ *  it asks for all of them, which repairs anything a change-only read missed. */
+const FULL_READ_EVERY_MS = 5 * 60_000;
+/** Each change-only read reaches back this far past the last one, so a score
+ *  that was being saved while the last read ran is not skipped. */
+const SINCE_OVERLAP_MS = 10_000;
+
+// The last event data this phone loaded, kept so the event still opens when
+// there is no signal. One event at a time; tied to the signed-in user.
+const SNAPSHOT_PREFIX = "tp.snap.v1.";
+const QUEUE_PREFIX = "tp.queue.v1.";
+
+function storage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+function saveSnapshot(eventId: string, uid: string | null, data: ProductData) {
+  const store = storage();
+  if (!store) return;
+  try {
+    for (let i = store.length - 1; i >= 0; i -= 1) {
+      const key = store.key(i);
+      if (key?.startsWith(SNAPSHOT_PREFIX) && key !== SNAPSHOT_PREFIX + eventId) store.removeItem(key);
+    }
+    store.setItem(SNAPSHOT_PREFIX + eventId, JSON.stringify({ uid, data }));
+  } catch {
+    // Full or blocked storage: the event simply will not open offline.
+  }
+}
+function readSnapshot(eventId: string, uid: string | null): ProductData | null {
+  try {
+    const raw = storage()?.getItem(SNAPSHOT_PREFIX + eventId);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as { uid: string | null; data: ProductData };
+    return saved.uid === uid && saved.data?.event?.id === eventId ? saved.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What the header and the note under it say about saving. */
+interface SaveState {
+  offline: boolean;
+  pending: number;
+  failed: number;
+  storageOk: boolean;
+  retry: () => void;
+  discard: () => void;
+}
 const TEAM_COLORS = ["#de4f2c", "#1e4a2b"]; // A orange, B green (v1 seed)
 /** matchId codec: product matches are (roundId, index) pairs. */
 const matchId = (roundId: string, idx: number) => `${roundId}~${idx}`;
@@ -238,7 +294,7 @@ const MENU: MenuItem[] = [
   { label: "Feed", to: "/ticker" },
 ];
 
-function V1Shell({ event, isOrganizer }: { event: EventRow; isOrganizer: boolean }) {
+function V1Shell({ event, isOrganizer, save }: { event: EventRow; isOrganizer: boolean; save: SaveState }) {
   const { pathname } = useLocation();
   useRememberMatch();
   const back = pathname.startsWith("/player/")
@@ -256,23 +312,33 @@ function V1Shell({ event, isOrganizer }: { event: EventRow; isOrganizer: boolean
 
   return (
     <div className={`app ${themeFor(pathname)} ${browse ? "" : "no-tabs"}`}>
-      <TournamentHeader
-        title={event.name}
-        back={
-          back && (
-            <Link className="topbar-back" to={back.to}>
-              {back.label}
-            </Link>
-          )
-        }
-        status={<span className="sync online">Live</span>}
-        items={MENU}
-        secondary={
-          isOrganizer
-            ? [{ label: "Event setup and invite", href: `#/app/event/${event.id}` }]
-            : [{ label: "Tournament Pass home", href: "#/welcome" }]
-        }
-      />
+      {/* Header and save note pin to the top together, so the note stays
+          in view while the golfer is scrolled down a scorecard. */}
+      <div className="topbar-stack">
+        <TournamentHeader
+          title={event.name}
+          back={
+            back && (
+              <Link className="topbar-back" to={back.to}>
+                {back.label}
+              </Link>
+            )
+          }
+          status={
+            <span className={`sync ${save.offline ? "offline" : "online"}`}>
+              {save.failed > 0 ? "Not saved" : save.offline ? "Offline" : save.pending > 0 ? "Saving" : "Live"}
+            </span>
+          }
+          items={MENU}
+          secondary={
+            isOrganizer
+              ? [{ label: "Event setup and invite", href: `#/app/event/${event.id}` }]
+              : [{ label: "Tournament Pass home", href: "#/welcome" }]
+          }
+        />
+
+        <SaveNote save={save} />
+      </div>
 
       <main>
         <Routes>
@@ -291,6 +357,40 @@ function V1Shell({ event, isOrganizer }: { event: EventRow; isOrganizer: boolean
   );
 }
 
+/** One quiet line under the header, shown only when the golfer needs to know
+ *  something about saving: no signal, a refused score, or blocked storage. */
+function SaveNote({ save }: { save: SaveState }) {
+  const n = (count: number) => `${count} ${count === 1 ? "score" : "scores"}`;
+  if (save.failed > 0) {
+    return (
+      <div className="save-note warn" role="alert">
+        <span>{n(save.failed)} could not be saved.</span>
+        <button type="button" onClick={save.retry}>Try again</button>
+        <button type="button" onClick={save.discard}>Discard</button>
+      </div>
+    );
+  }
+  if (!save.storageOk) {
+    return (
+      <div className="save-note warn" role="alert">
+        <span>This phone is not letting the app keep scores. Leave it open until the header says Live.</span>
+      </div>
+    );
+  }
+  if (save.offline) {
+    return (
+      <div className="save-note" role="status">
+        <span>
+          {save.pending > 0
+            ? `No signal. ${n(save.pending)} saved on this phone, sent when it returns.`
+            : "No signal. Scores you enter are saved on this phone and sent when it returns."}
+        </span>
+      </div>
+    );
+  }
+  return null;
+}
+
 /** A blank route context — what a top-level router starts from. */
 const ROOT_ROUTE_CONTEXT = { outlet: null, matches: [], isDataRoute: false };
 
@@ -303,56 +403,218 @@ export default function V1TournamentApp() {
   const [denied, setDenied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [reachable, setReachable] = useState(true);
+  const [browserOnline, setBrowserOnline] = useState(() => navigator.onLine !== false);
+  const [queue, setQueue] = useState<ScoreQueue | null>(null);
+  const [queueTick, setQueueTick] = useState(0);
+
   const dataRef = useRef<ProductData | null>(null);
   dataRef.current = data;
+  const uidRef = useRef<string | null>(null);
+  uidRef.current = uid;
+  const queueRef = useRef<ScoreQueue | null>(null);
+  /** Scores held between refreshes, the server time to ask from next, and
+   *  when every score was last read. Null until the first read lands. */
+  const feedRef = useRef<{ scores: Map<string, Score>; since: string; fullAt: number } | null>(null);
+  /** False once the database has said it lacks `event_changes`. */
+  const feedSupported = useRef(true);
+  const loadSeq = useRef(0);
+  const appliedSeq = useRef(0);
+  const staticRef = useRef<{ courses: ProductCourse[]; tees: Tee[]; at: number; signature: string } | null>(null);
+  queueRef.current = queue;
+
+  /** Courses and tees do not change while people play, and they are the same
+   *  for every event, so they are read on opening and again only when a
+   *  round's course, tees or status changes, or after STATIC_MAX_AGE_MS. */
+  const loadStatic = useCallback(async (rounds: RoundWithGame[]) => {
+    const signature = rounds
+      .map(({ round: r }) => `${r.id}:${r.course_id}:${r.tee_id ?? ""}:${r.status}`)
+      .join("|");
+    const held = staticRef.current;
+    if (!held || held.signature !== signature || Date.now() - held.at > STATIC_MAX_AGE_MS) {
+      const [courses, tees] = await Promise.all([listCourses(), listTees()]);
+      staticRef.current = { courses, tees, at: Date.now(), signature };
+    }
+    return staticRef.current!;
+  }, []);
+
+  /** One request: the small tables whole and only the scores that changed.
+   *  Returns false when the database cannot do it, so the caller reads the
+   *  tables instead. */
+  const loadChanges = useCallback(async (): Promise<boolean> => {
+    const startedAt = Date.now();
+    const seq = ++loadSeq.current;
+    const held = feedRef.current;
+    const full = !held || startedAt - held.fullAt > FULL_READ_EVERY_MS;
+    const res = await getEventChanges(eventId, full ? null : held.since);
+    if (res.status === "unsupported") return false;
+    if (res.status === "denied") {
+      setDenied(true);
+      return true;
+    }
+    const c = res.changes;
+    const { courses, tees } = await loadStatic(c.rounds);
+    // A slower, older answer must not undo a newer one.
+    if (seq < appliedSeq.current) return true;
+    appliedSeq.current = seq;
+
+    const scores = full ? new Map<string, Score>() : new Map(feedRef.current?.scores ?? held.scores);
+    for (const s of c.scores) scores.set(s.id, s);
+    // A score goes when its round enrolment does (a round deleted or
+    // re-drawn); nothing else removes one.
+    const enrolled = new Set(c.roundPlayers.map((rp) => rp.id));
+    for (const [id, s] of scores) if (!enrolled.has(s.round_player_id)) scores.delete(id);
+    feedRef.current = {
+      scores,
+      since: new Date(new Date(c.serverTime).getTime() - SINCE_OVERLAP_MS).toISOString(),
+      fullAt: full ? startedAt : held.fullAt,
+    };
+
+    const next = {
+      event: c.event,
+      teams: c.teams,
+      players: c.players,
+      rounds: c.rounds,
+      courses,
+      tees,
+      roundPlayers: c.roundPlayers,
+      scores: [...scores.values()],
+      houseRules: c.houseRules,
+    };
+    setData(next);
+    setReachable(true);
+    queueRef.current?.refreshed(startedAt);
+    saveSnapshot(eventId, uidRef.current, next);
+    return true;
+  }, [eventId, loadStatic]);
 
   const load = useCallback(async () => {
+    if (feedSupported.current) {
+      if (await loadChanges()) return;
+      feedSupported.current = false;
+    }
+    // The database has no `event_changes` yet: read the tables.
+    const startedAt = Date.now();
     const ev = await getEventById(eventId);
     if (!ev) {
       setDenied(true);
       return;
     }
-    const [teams, players, rounds, courses, tees, houseRules] = await Promise.all([
+    const [teams, players, { rounds, houseRules }] = await Promise.all([
       listTeams(eventId),
       listEventPlayers(eventId),
-      listEventRounds(eventId),
-      listCourses(),
-      listTees(),
-      getEventHouseRules(eventId),
+      listEventRoundsAndRules(eventId),
     ]);
     const roundIds = rounds.map((r) => r.round.id);
-    const [roundPlayers, scores] = await Promise.all([
+    const [{ courses, tees }, roundPlayers, scores] = await Promise.all([
+      loadStatic(rounds),
       listRoundPlayers(roundIds),
       listScores(roundIds),
     ]);
-    setData({ event: ev, teams, players, rounds, courses, tees, roundPlayers, scores, houseRules });
-  }, [eventId]);
+    const next = { event: ev, teams, players, rounds, courses, tees, roundPlayers, scores, houseRules };
+    setData(next);
+    setReachable(true);
+    queueRef.current?.refreshed(startedAt);
+    saveSnapshot(eventId, uidRef.current, next);
+  }, [eventId, loadChanges, loadStatic]);
+
+  /** Refresh from the server. With no signal, fall back to what this phone
+   *  last loaded and say so; anything else is a real error. */
+  const refresh = useCallback(async () => {
+    try {
+      await load();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (!isNetworkError(message) && navigator.onLine !== false) throw err;
+      setReachable(false);
+      if (!dataRef.current) {
+        const saved = readSnapshot(eventId, uidRef.current);
+        if (!saved) throw err;
+        setData(saved);
+      }
+    }
+  }, [eventId, load]);
 
   useEffect(() => {
     let active = true;
     (async () => {
+      // The session lives on the phone, so this works with no signal. Only a
+      // phone that has never joined needs the network here.
       await ensureSession();
-      const me = await currentUserId();
+      const me = await localUserId();
       if (!active) return;
+      uidRef.current = me;
       setUid(me);
-      await load();
+      // Show what this phone last loaded straight away, then refresh. With no
+      // signal the refresh can take several seconds to give up.
+      if (!dataRef.current) {
+        const saved = readSnapshot(eventId, me);
+        if (saved) {
+          dataRef.current = saved;
+          setData(saved);
+        }
+      }
+      await refresh();
     })().catch((err) => active && setError(err instanceof Error ? err.message : String(err)));
     return () => {
       active = false;
     };
-  }, [eventId, load]);
+  }, [eventId, refresh]);
+
+  // The score queue for this user and event. Changes made here are stored on
+  // the phone first and sent afterwards; see scoreQueue.ts.
+  useEffect(() => {
+    if (!uid || !eventId) return;
+    const q = new ScoreQueue({
+      storage: storage(),
+      storageKey: `${QUEUE_PREFIX}${uid}.${eventId}`,
+      send: (ops) => upsertScores(ops, uid),
+      onChange: () => setQueueTick((n) => n + 1),
+    });
+    queueRef.current = q;
+    setQueue(q);
+    return () => {
+      q.dispose();
+      setQueue(null);
+    };
+  }, [uid, eventId]);
 
   useEffect(() => {
-    const t = window.setInterval(() => void load().catch(() => {}), POLL_MS);
-    const onFocus = () => void load().catch(() => {});
-    window.addEventListener("focus", onFocus);
+    const tick = () => {
+      queueRef.current?.flushNow();
+      void refresh().catch(() => {});
+    };
+    const t = window.setInterval(tick, POLL_MS);
+    const onHide = () => {
+      if (document.visibilityState === "hidden") queueRef.current?.flushNow();
+    };
+    const onOnline = () => {
+      setBrowserOnline(true);
+      tick();
+    };
+    const onOffline = () => setBrowserOnline(false);
+    window.addEventListener("focus", tick);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    document.addEventListener("visibilitychange", onHide);
     return () => {
       window.clearInterval(t);
-      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("focus", tick);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      document.removeEventListener("visibilitychange", onHide);
     };
-  }, [load]);
+  }, [refresh]);
 
-  const state = useMemo(() => (data ? buildState(data) : null), [data]);
+  // What the screens render: server data with this phone's unsent scores laid
+  // over it, so a refresh can never wipe a score that is still waiting.
+  const offline = !browserOnline || !reachable || Boolean(queue?.unreachable);
+  const state = useMemo(
+    () => (data ? buildState(queue ? { ...data, scores: queue.overlay(data.scores) } : data) : null),
+    // queueTick changes whenever the queue's contents do.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, queue, queueTick],
+  );
 
   // ---- store actions, mapped to the product API ----------------------------
 
@@ -382,34 +644,10 @@ export default function V1TournamentApp() {
         console.warn("[tournament-pass] no enrollment for player in round (round not started?)");
         return;
       }
-      // Optimistic local apply, then write; poll reconciles.
-      setData((prev) => {
-        if (!prev) return prev;
-        const rest = prev.scores.filter(
-          (s) => !(s.round_player_id === rp.id && s.hole_number === hole),
-        );
-        return {
-          ...prev,
-          scores: [
-            ...rest,
-            {
-              id: `tmp-${rp.id}-${hole}`,
-              round_id: roundId,
-              round_player_id: rp.id,
-              hole_number: hole,
-              strokes: value,
-              pickup_flag: false,
-              updated_by: uid,
-              updated_at: new Date().toISOString(),
-            },
-          ],
-        };
-      });
-      void upsertScore({ roundId, roundPlayerId: rp.id, hole, strokes: value }).catch((err) =>
-        setError(err instanceof Error ? err.message : String(err)),
-      );
+      // Stored on the phone and shown at once; sent after a short pause.
+      queueRef.current?.enqueue({ roundId, roundPlayerId: rp.id, hole, strokes: value });
     },
-    [uid],
+    [],
   );
 
   const writeMatches = useCallback(
@@ -441,7 +679,7 @@ export default function V1TournamentApp() {
     const allPending = data.rounds.every(({ round }) => round.status === "pending");
     return {
       state,
-      syncStatus: "online",
+      syncStatus: offline ? "offline" : "online",
       setScore,
       updatePlayer: warn("player editing"),
       updateHole: warn("hole editing"),
@@ -520,7 +758,7 @@ export default function V1TournamentApp() {
       removeMulligan: warn("mulligans"),
       attachMulliganPhoto: async () => warn("mulligan photos")(),
     };
-  }, [state, data, setScore, writeMatches, load]);
+  }, [state, data, setScore, writeMatches, load, offline]);
 
   // ---- render ---------------------------------------------------------------
 
@@ -569,7 +807,18 @@ export default function V1TournamentApp() {
         <LocationContext.Provider value={null as never}>
           <RouteContext.Provider value={ROOT_ROUTE_CONTEXT}>
             <MemoryRouter>
-              <V1Shell event={data.event} isOrganizer={isOrganizer} />
+              <V1Shell
+                event={data.event}
+                isOrganizer={isOrganizer}
+                save={{
+                  offline,
+                  pending: queue?.count("pending") ?? 0,
+                  failed: queue?.count("failed") ?? 0,
+                  storageOk: queue?.storageOk ?? true,
+                  retry: () => queue?.retryFailed(),
+                  discard: () => queue?.discardFailed(),
+                }}
+              />
             </MemoryRouter>
           </RouteContext.Provider>
         </LocationContext.Provider>
