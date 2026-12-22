@@ -250,6 +250,18 @@ removed. `docs/performance/baseline.md` records the Phase 0 numbers and
 `.github/workflows/ci.yml` runs unit tests, the build and the journeys on every
 pull request.
 
+## Refreshing a product event
+
+`V1TournamentApp.tsx` refreshes every 15 s, on focus and on reconnect with
+one request: the `event_changes(event, since)` database function (migration
+`20261222001400_score_changes_feed.sql`, security invoker, so row-level
+security decides what comes back). It returns the small tables whole and only
+scores changed since `since`; the phone merges them into the scores it holds
+and reads every score again each five minutes. A trigger stamps
+`scores.updated_at` on every write, which is what makes "changed since" work.
+If the database lacks the function the app reads the tables instead (paged
+past 1,000 rows), so client and migration can ship in either order.
+
 ## Offline scoring on product events
 
 Scores entered on a product event (`/e/:eventId`) go through

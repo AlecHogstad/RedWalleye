@@ -347,20 +347,7 @@ export async function listEventRoundsAndRules(
   if (roundsRes.error) throw new Error(roundsRes.error.message);
   if (gamesRes.error) throw new Error(gamesRes.error.message);
 
-  const games = (gamesRes.data ?? []) as Game[];
-  const gameByRound = new Map<string, Game>();
-  for (const g of games) {
-    if (g.round_id) gameByRound.set(g.round_id, g);
-  }
-  const rules = games.find((g) => g.round_id === null && g.type === HOUSE_RULES_TYPE);
-  const cfg = (rules?.config_json ?? {}) as Partial<HouseRules>;
-  return {
-    rounds: ((roundsRes.data ?? []) as Round[]).map((round) => ({
-      round,
-      game: gameByRound.get(round.id) ?? null,
-    })),
-    houseRules: rules ? { formats: cfg.formats ?? {}, sideGames: cfg.sideGames ?? {} } : null,
-  };
+  return splitGames((roundsRes.data ?? []) as Round[], (gamesRes.data ?? []) as Game[]);
 }
 
 export interface NewRoundInput {
@@ -872,6 +859,75 @@ export async function listRoundPlayers(roundIds: string[]): Promise<RoundPlayer[
 /** All scores for a set of rounds (leaderboard + scorecards read this). */
 export async function listScores(roundIds: string[]): Promise<Score[]> {
   return fetchAllByRound<Score>("scores", roundIds);
+}
+
+/** What `event_changes` returns: the small tables whole, plus the scores
+ *  changed since the time asked for (all of them when none was given). */
+export interface EventChanges {
+  serverTime: string;
+  event: EventRow;
+  teams: Team[];
+  players: EventPlayer[];
+  rounds: RoundWithGame[];
+  houseRules: HouseRules | null;
+  roundPlayers: RoundPlayer[];
+  scores: Score[];
+}
+
+/** Pair each round with its game and pick out the event's house rules. */
+function splitGames(rounds: Round[], games: Game[]): { rounds: RoundWithGame[]; houseRules: HouseRules | null } {
+  const gameByRound = new Map<string, Game>();
+  for (const g of games) {
+    if (g.round_id) gameByRound.set(g.round_id, g);
+  }
+  const rules = games.find((g) => g.round_id === null && g.type === HOUSE_RULES_TYPE);
+  const cfg = (rules?.config_json ?? {}) as Partial<HouseRules>;
+  return {
+    rounds: rounds.map((round) => ({ round, game: gameByRound.get(round.id) ?? null })),
+    houseRules: rules ? { formats: cfg.formats ?? {}, sideGames: cfg.sideGames ?? {} } : null,
+  };
+}
+
+/** The live event screen's whole refresh in one request (migration
+ *  …001400). `since` is the `serverTime` of an earlier answer; leave it out
+ *  for every score. Row-level security applies as for direct reads.
+ *  - "denied": the event does not exist or this user may not read it.
+ *  - "unsupported": the database does not have the function yet, so the
+ *    caller should read the tables instead. */
+export async function getEventChanges(
+  eventId: string,
+  since: string | null,
+): Promise<{ status: "ok"; changes: EventChanges } | { status: "denied" } | { status: "unsupported" }> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+  const { data, error, status } = await client.rpc("event_changes", { p_event_id: eventId, p_since: since });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883" || status === 404) return { status: "unsupported" };
+    throw new Error(error.message);
+  }
+  if (!data) return { status: "denied" };
+  const raw = data as {
+    server_time: string;
+    event: EventRow;
+    teams: Team[];
+    players: EventPlayer[];
+    rounds: Round[];
+    games: Game[];
+    round_players: RoundPlayer[];
+    scores: Score[];
+  };
+  return {
+    status: "ok",
+    changes: {
+      serverTime: raw.server_time,
+      event: raw.event,
+      teams: raw.teams,
+      players: raw.players,
+      ...splitGames(raw.rounds, raw.games),
+      roundPlayers: raw.round_players,
+      scores: raw.scores,
+    },
+  };
 }
 
 /** True when an error means "could not reach the server" rather than "the

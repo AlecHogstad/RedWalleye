@@ -161,17 +161,17 @@ which is the cue to remove the mark.
 `baseline.json` stays as the Phase 0 record. Each phase adds a column here
 from its own `npm run perf:baseline` run.
 
-| Metric | Baseline | After Phase 2 | After Phase 3 | Target |
-|---|---|---|---|---|
-| Idle requests per phone per minute | 40 | 40 | 28 | 4 or fewer |
-| Requests to open an event (16 players) | 11 | 11 | 9 | |
-| Requests per refresh (16 players) | 10 | 10 | 7 | |
-| Idle payload per phone per minute | 315 kB | 315 kB | 302.5 kB | |
-| Requests per score tap | 2 | 1 | 1 | 1 |
-| Writes for four quick taps | 4 | 1 | 1 | 1 |
-| Scores lost in the offline scenario | 4 of 4 | 0 of 4 | 0 of 4 | 0 |
-| Scores delivered, 2,304-row event | 1,000 | 1,000 | 2,304 | 2,304 |
-| JavaScript bundle, gzipped | 186.1 kB | 188.5 kB | 188.9 kB | smaller initial load |
+| Metric | Baseline | After Phase 2 | After Phase 3 | After Phase 4 | Target |
+|---|---|---|---|---|---|
+| Idle requests per phone per minute | 40 | 40 | 28 | 4 | 4 or fewer |
+| Requests to open an event (16 players) | 11 | 11 | 9 | 3 | |
+| Requests per refresh (16 players) | 10 | 10 | 7 | 1 | |
+| Idle payload per phone per minute | 315 kB | 315 kB | 302.5 kB | 35.6 kB | |
+| Requests per score tap | 2 | 1 | 1 | 1 | 1 |
+| Writes for four quick taps | 4 | 1 | 1 | 1 | 1 |
+| Scores lost in the offline scenario | 4 of 4 | 0 of 4 | 0 of 4 | 0 of 4 | 0 |
+| Scores delivered, 2,304-row event | 1,000 | 1,000 | 2,304 | 2,304 | 2,304 |
+| JavaScript bundle, gzipped | 186.1 kB | 188.5 kB | 188.9 kB | 189.5 kB | smaller initial load |
 
 Phase 3 notes. The 32-player fixture holds 1,350 scores, so its payload
 rose from 202.7 kB to 249.7 kB per load: the baseline figure was missing 350
@@ -179,3 +179,10 @@ rows. Reading past 1,000 rows costs one extra request per 1,000 scores (8 per
 refresh for that fixture, against 7). The payload per refresh barely moved
 because scores are most of it and every refresh still reads all of them;
 that is Phase 4's job.
+
+Phase 4 notes. The numbers in its column need migration
+`20261222001400_score_changes_feed.sql` on the database. Without it the app
+reads the tables and the Phase 3 column applies. A refresh is one request
+carrying the small tables whole and only the scores changed since the last
+one (8.9 kB for 16 players, 20.5 kB for 32, against 75.6 kB and 246.6 kB).
+Every five minutes a refresh reads all scores again as a repair pass.

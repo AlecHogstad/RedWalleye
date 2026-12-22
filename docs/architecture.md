@@ -28,7 +28,7 @@ golf rules.
 
 | | Legacy trip (`sync.ts`) | Product events (`V1TournamentApp.tsx` + `api.ts`) |
 |---|---|---|
-| Reads | realtime subscription, plus a full re-fetch every 15 s and on reconnect | re-fetch of 7 queries every 15 s, on window focus and when the browser comes back online. Courses and tees are read on opening, then only when a round's course, tees or status changes or after five minutes |
+| Reads | realtime subscription, plus a full re-fetch every 15 s and on reconnect | one request (`event_changes`, migration …001400) every 15 s, on window focus and when the browser comes back online: the small tables whole plus the scores changed since the last answer, with a full score read every five minutes. A database without the function gets the older 7-query read. Courses and tees are read on opening, then only when a round's course, tees or status changes or after five minutes |
 | Score writes | applied to a local mirror, queued in `localStorage`, flushed on a timer and when signal returns | stored in `localStorage`, shown at once, sent after a 400 ms pause in one batched request; retried until confirmed (`scoreQueue.ts`) |
 | Survives reload offline | yes (tested) | yes, from the last loaded copy plus the queue (tested) |
 | Requests per score | not measured | 1, however many taps it took |

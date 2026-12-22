@@ -40,6 +40,7 @@ import {
   listTeams,
   listEventPlayers,
   listEventRoundsAndRules,
+  getEventChanges,
   listCourses,
   listTees,
   listRoundPlayers,
@@ -81,6 +82,12 @@ import { Page, Card, colors, displayStyle } from "./ui";
 const POLL_MS = 15_000;
 /** How long this phone trusts its copy of the course list before re-reading it. */
 const STATIC_MAX_AGE_MS = 5 * 60_000;
+/** A refresh asks only for scores changed since the last one. Every so often
+ *  it asks for all of them, which repairs anything a change-only read missed. */
+const FULL_READ_EVERY_MS = 5 * 60_000;
+/** Each change-only read reaches back this far past the last one, so a score
+ *  that was being saved while the last read ran is not skipped. */
+const SINCE_OVERLAP_MS = 10_000;
 
 // The last event data this phone loaded, kept so the event still opens when
 // there is no signal. One event at a time; tied to the signed-in user.
@@ -406,42 +413,101 @@ export default function V1TournamentApp() {
   const uidRef = useRef<string | null>(null);
   uidRef.current = uid;
   const queueRef = useRef<ScoreQueue | null>(null);
+  /** Scores held between refreshes, the server time to ask from next, and
+   *  when every score was last read. Null until the first read lands. */
+  const feedRef = useRef<{ scores: Map<string, Score>; since: string; fullAt: number } | null>(null);
+  /** False once the database has said it lacks `event_changes`. */
+  const feedSupported = useRef(true);
+  const loadSeq = useRef(0);
+  const appliedSeq = useRef(0);
   const staticRef = useRef<{ courses: ProductCourse[]; tees: Tee[]; at: number; signature: string } | null>(null);
   queueRef.current = queue;
 
+  /** Courses and tees do not change while people play, and they are the same
+   *  for every event, so they are read on opening and again only when a
+   *  round's course, tees or status changes, or after STATIC_MAX_AGE_MS. */
+  const loadStatic = useCallback(async (rounds: RoundWithGame[]) => {
+    const signature = rounds
+      .map(({ round: r }) => `${r.id}:${r.course_id}:${r.tee_id ?? ""}:${r.status}`)
+      .join("|");
+    const held = staticRef.current;
+    if (!held || held.signature !== signature || Date.now() - held.at > STATIC_MAX_AGE_MS) {
+      const [courses, tees] = await Promise.all([listCourses(), listTees()]);
+      staticRef.current = { courses, tees, at: Date.now(), signature };
+    }
+    return staticRef.current!;
+  }, []);
+
+  /** One request: the small tables whole and only the scores that changed.
+   *  Returns false when the database cannot do it, so the caller reads the
+   *  tables instead. */
+  const loadChanges = useCallback(async (): Promise<boolean> => {
+    const startedAt = Date.now();
+    const seq = ++loadSeq.current;
+    const held = feedRef.current;
+    const full = !held || startedAt - held.fullAt > FULL_READ_EVERY_MS;
+    const res = await getEventChanges(eventId, full ? null : held.since);
+    if (res.status === "unsupported") return false;
+    if (res.status === "denied") {
+      setDenied(true);
+      return true;
+    }
+    const c = res.changes;
+    const { courses, tees } = await loadStatic(c.rounds);
+    // A slower, older answer must not undo a newer one.
+    if (seq < appliedSeq.current) return true;
+    appliedSeq.current = seq;
+
+    const scores = full ? new Map<string, Score>() : new Map(feedRef.current?.scores ?? held.scores);
+    for (const s of c.scores) scores.set(s.id, s);
+    // A score goes when its round enrolment does (a round deleted or
+    // re-drawn); nothing else removes one.
+    const enrolled = new Set(c.roundPlayers.map((rp) => rp.id));
+    for (const [id, s] of scores) if (!enrolled.has(s.round_player_id)) scores.delete(id);
+    feedRef.current = {
+      scores,
+      since: new Date(new Date(c.serverTime).getTime() - SINCE_OVERLAP_MS).toISOString(),
+      fullAt: full ? startedAt : held.fullAt,
+    };
+
+    const next = {
+      event: c.event,
+      teams: c.teams,
+      players: c.players,
+      rounds: c.rounds,
+      courses,
+      tees,
+      roundPlayers: c.roundPlayers,
+      scores: [...scores.values()],
+      houseRules: c.houseRules,
+    };
+    setData(next);
+    setReachable(true);
+    queueRef.current?.refreshed(startedAt);
+    saveSnapshot(eventId, uidRef.current, next);
+    return true;
+  }, [eventId, loadStatic]);
+
   const load = useCallback(async () => {
+    if (feedSupported.current) {
+      if (await loadChanges()) return;
+      feedSupported.current = false;
+    }
+    // The database has no `event_changes` yet: read the tables.
     const startedAt = Date.now();
     const ev = await getEventById(eventId);
     if (!ev) {
       setDenied(true);
       return;
     }
-    // Courses and tees do not change while people play, and they are the
-    // same for every event, so they are read on opening and again only when a
-    // round's course, tees or status changes, or after STATIC_MAX_AGE_MS.
-    const held = staticRef.current;
-    const stale = !held || Date.now() - held.at > STATIC_MAX_AGE_MS;
-    const [teams, players, { rounds, houseRules }, freshStatic] = await Promise.all([
+    const [teams, players, { rounds, houseRules }] = await Promise.all([
       listTeams(eventId),
       listEventPlayers(eventId),
       listEventRoundsAndRules(eventId),
-      stale ? Promise.all([listCourses(), listTees()]) : null,
     ]);
-    const signature = rounds
-      .map(({ round: r }) => `${r.id}:${r.course_id}:${r.tee_id ?? ""}:${r.status}`)
-      .join("|");
-    let courseData = freshStatic;
-    if (!courseData && held && held.signature !== signature) {
-      courseData = await Promise.all([listCourses(), listTees()]);
-    }
-    if (courseData) {
-      staticRef.current = { courses: courseData[0], tees: courseData[1], at: Date.now(), signature };
-    } else if (held) {
-      held.signature = signature;
-    }
-    const { courses, tees } = staticRef.current!;
     const roundIds = rounds.map((r) => r.round.id);
-    const [roundPlayers, scores] = await Promise.all([
+    const [{ courses, tees }, roundPlayers, scores] = await Promise.all([
+      loadStatic(rounds),
       listRoundPlayers(roundIds),
       listScores(roundIds),
     ]);
@@ -450,7 +516,7 @@ export default function V1TournamentApp() {
     setReachable(true);
     queueRef.current?.refreshed(startedAt);
     saveSnapshot(eventId, uidRef.current, next);
-  }, [eventId]);
+  }, [eventId, loadChanges, loadStatic]);
 
   /** Refresh from the server. With no signal, fall back to what this phone
    *  last loaded and say so; anything else is a real error. */

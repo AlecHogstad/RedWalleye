@@ -50,6 +50,9 @@ export class MockSupabase {
   log: LoggedRequest[] = [];
   /** Rows returned per response at most. The real API defaults to 1,000. */
   maxRows = 1000;
+  /** False imitates a database that does not have `event_changes` yet, so
+   *  the app falls back to reading the tables. */
+  changesFeed = true;
   /** When true every request fails at the network, as with no signal. */
   offline = false;
   /** When true, reads work but score writes fail at the network: a weak
@@ -154,6 +157,29 @@ export class MockSupabase {
       const fn = url.pathname.split("/").pop() ?? "";
       const a = body();
       const entry = { kind: "rpc" as const, method, target: fn };
+      if (fn === "event_changes") {
+        if (!this.changesFeed) {
+          return this.reply(route, entry, { code: "PGRST202", message: "Could not find the function public.event_changes in the schema cache" }, 404);
+        }
+        const event = this.db.events.find((e) => e.id === a.p_event_id);
+        if (!event) return this.reply(route, entry, null);
+        const of = (table: string) => (this.db[table] ?? []).filter((r) => r.event_id === event.id);
+        const roundIds = new Set(of("rounds").map((r) => r.id));
+        const since = a.p_since ? Date.parse(String(a.p_since)) : null;
+        const inEvent = (this.db.scores ?? []).filter((r) => roundIds.has(r.round_id));
+        const scores = inEvent.filter((r) => since === null || Date.parse(String(r.updated_at)) > since);
+        const by = (col: string) => (x: Row, y: Row) => (String(x[col]) < String(y[col]) ? -1 : 1);
+        return this.reply(route, { ...entry, matched: inEvent.length, returned: scores.length }, {
+          server_time: new Date().toISOString(),
+          event,
+          teams: of("teams").sort(by("ordinal")),
+          players: of("event_players").sort(by("created_at")),
+          rounds: of("rounds"),
+          games: of("games"),
+          round_players: (this.db.round_players ?? []).filter((r) => roundIds.has(r.round_id)),
+          scores,
+        });
+      }
       const ev = this.db.events.find((e) => e.join_code === a.p_code);
       if (fn === "get_event_by_code") {
         return this.reply(route, entry, ev ? {
