@@ -97,7 +97,13 @@ export class MockSupabase {
   private async reply(route: Route, entry: Omit<LoggedRequest, "at" | "bytes">, body: unknown, status = 200) {
     const text = JSON.stringify(body);
     this.log.push({ ...entry, at: Date.now(), bytes: Buffer.byteLength(text) });
-    await route.fulfill({ status, body: text, contentType: "application/json", headers: { "access-control-allow-origin": "*" } });
+    const headers: Record<string, string> = { "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" };
+    // The real API reports the full match count when asked with Prefer: count=exact.
+    if (entry.matched !== undefined && (route.request().headers()["prefer"] ?? "").includes("count=exact")) {
+      const n = entry.returned ?? 0;
+      headers["content-range"] = `${n ? `0-${n - 1}` : "*"}/${entry.matched}`;
+    }
+    await route.fulfill({ status, body: text, contentType: "application/json", headers });
   }
 
   private async handle(route: Route) {
@@ -180,6 +186,7 @@ export class MockSupabase {
     let rows: Row[] = this.db[table];
     for (const [key, value] of url.searchParams) {
       if (value.startsWith("eq.")) rows = rows.filter((r) => String(r[key]) === value.slice(3));
+      else if (value.startsWith("gt.")) rows = rows.filter((r) => String(r[key]) > value.slice(3));
       else if (value.startsWith("neq.")) rows = rows.filter((r) => String(r[key]) !== value.slice(4));
       else if (value.startsWith("in.")) {
         const set = new Set(value.slice(4, -1).split(",").map((x) => x.replace(/"/g, "")));

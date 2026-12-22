@@ -327,6 +327,42 @@ export async function listEventRounds(eventId: string): Promise<RoundWithGame[]>
   }));
 }
 
+/** An event's rounds and its house rules together. Both come out of the
+ *  `games` table, so the live event screen reads it once instead of twice. */
+export async function listEventRoundsAndRules(
+  eventId: string,
+): Promise<{ rounds: RoundWithGame[]; houseRules: HouseRules | null }> {
+  const client = getProductClient();
+  if (!client) throw new Error("Supabase project not configured.");
+
+  const [roundsRes, gamesRes] = await Promise.all([
+    client
+      .from("rounds")
+      .select()
+      .eq("event_id", eventId)
+      .order("round_date", { ascending: true, nullsFirst: false })
+      .order("created_at", { ascending: true }),
+    client.from("games").select().eq("event_id", eventId).order("created_at"),
+  ]);
+  if (roundsRes.error) throw new Error(roundsRes.error.message);
+  if (gamesRes.error) throw new Error(gamesRes.error.message);
+
+  const games = (gamesRes.data ?? []) as Game[];
+  const gameByRound = new Map<string, Game>();
+  for (const g of games) {
+    if (g.round_id) gameByRound.set(g.round_id, g);
+  }
+  const rules = games.find((g) => g.round_id === null && g.type === HOUSE_RULES_TYPE);
+  const cfg = (rules?.config_json ?? {}) as Partial<HouseRules>;
+  return {
+    rounds: ((roundsRes.data ?? []) as Round[]).map((round) => ({
+      round,
+      game: gameByRound.get(round.id) ?? null,
+    })),
+    houseRules: rules ? { formats: cfg.formats ?? {}, sideGames: cfg.sideGames ?? {} } : null,
+  };
+}
+
 export interface NewRoundInput {
   eventId: string;
   courseId: string;
@@ -792,24 +828,50 @@ export async function finishRound(roundId: string): Promise<Round> {
   return data as Round;
 }
 
-/** Round enrollments for a set of rounds (maps round_player → event_player). */
-export async function listRoundPlayers(roundIds: string[]): Promise<RoundPlayer[]> {
+/** Rows asked for per request. The API also caps a response on its side
+ *  (1,000 by default), so a table that can grow past that is read in pages. */
+const PAGE_ROWS = 1000;
+
+/** Read every row a query matches, however many pages that takes. Pages are
+ *  keyed on `id` (each starts after the last id seen) rather than on an
+ *  offset, so a row written while we read cannot shift the pages, and a
+ *  server cap smaller than PAGE_ROWS still works: we stop when the count the
+ *  server reported is reached or a page comes back empty. */
+async function fetchAllByRound<T extends { id: string }>(table: "round_players" | "scores", roundIds: string[]): Promise<T[]> {
   if (roundIds.length === 0) return [];
   const client = getProductClient();
   if (!client) throw new Error("Supabase project not configured.");
-  const { data, error } = await client.from("round_players").select().in("round_id", roundIds);
-  if (error) throw new Error(error.message);
-  return (data ?? []) as RoundPlayer[];
+  const out: T[] = [];
+  let total: number | null = null;
+  let after: string | null = null;
+  for (;;) {
+    let query = client
+      .from(table)
+      .select("*", after === null ? { count: "exact" } : undefined)
+      .in("round_id", roundIds)
+      .order("id", { ascending: true })
+      .limit(PAGE_ROWS);
+    if (after !== null) query = query.gt("id", after);
+    const { data, error, count } = await query;
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as T[];
+    if (after === null) total = count ?? null;
+    out.push(...page);
+    if (page.length === 0) break;
+    if (total !== null ? out.length >= total : page.length < PAGE_ROWS) break;
+    after = page[page.length - 1].id;
+  }
+  return out;
+}
+
+/** Round enrollments for a set of rounds (maps round_player → event_player). */
+export async function listRoundPlayers(roundIds: string[]): Promise<RoundPlayer[]> {
+  return fetchAllByRound<RoundPlayer>("round_players", roundIds);
 }
 
 /** All scores for a set of rounds (leaderboard + scorecards read this). */
 export async function listScores(roundIds: string[]): Promise<Score[]> {
-  if (roundIds.length === 0) return [];
-  const client = getProductClient();
-  if (!client) throw new Error("Supabase project not configured.");
-  const { data, error } = await client.from("scores").select().in("round_id", roundIds);
-  if (error) throw new Error(error.message);
-  return (data ?? []) as Score[];
+  return fetchAllByRound<Score>("scores", roundIds);
 }
 
 /** True when an error means "could not reach the server" rather than "the

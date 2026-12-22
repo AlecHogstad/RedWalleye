@@ -154,18 +154,28 @@ which is the cue to remove the mark.
 | Score entered offline is still there once signal returns | fixed in Phase 2, now in `e2e/offline.spec.ts` |
 | Score entered offline survives closing and reopening the app | fixed in Phase 2, now in `e2e/offline.spec.ts` |
 | Status badge reflects a lost connection | fixed in Phase 2, now in `e2e/offline.spec.ts` |
-| Every score loads past 1,000 rows | open, Phase 3 |
+| Every score loads past 1,000 rows | fixed in Phase 3, now in `e2e/loading.spec.ts` |
 
 ## Progress against the targets
 
 `baseline.json` stays as the Phase 0 record. Each phase adds a column here
 from its own `npm run perf:baseline` run.
 
-| Metric | Baseline | After Phase 2 | Target |
-|---|---|---|---|
-| Idle requests per phone per minute | 40 | 40 | 4 or fewer |
-| Requests per score tap | 2 | 1 | 1 |
-| Writes for four quick taps | 4 | 1 | 1 |
-| Scores lost in the offline scenario | 4 of 4 | 0 of 4 | 0 |
-| Scores delivered, 2,304-row event | 1,000 | 1,000 | 2,304 |
-| JavaScript bundle, gzipped | 186.1 kB | 188.5 kB | smaller initial load |
+| Metric | Baseline | After Phase 2 | After Phase 3 | Target |
+|---|---|---|---|---|
+| Idle requests per phone per minute | 40 | 40 | 28 | 4 or fewer |
+| Requests to open an event (16 players) | 11 | 11 | 9 | |
+| Requests per refresh (16 players) | 10 | 10 | 7 | |
+| Idle payload per phone per minute | 315 kB | 315 kB | 302.5 kB | |
+| Requests per score tap | 2 | 1 | 1 | 1 |
+| Writes for four quick taps | 4 | 1 | 1 | 1 |
+| Scores lost in the offline scenario | 4 of 4 | 0 of 4 | 0 of 4 | 0 |
+| Scores delivered, 2,304-row event | 1,000 | 1,000 | 2,304 | 2,304 |
+| JavaScript bundle, gzipped | 186.1 kB | 188.5 kB | 188.9 kB | smaller initial load |
+
+Phase 3 notes. The 32-player fixture holds 1,350 scores, so its payload
+rose from 202.7 kB to 249.7 kB per load: the baseline figure was missing 350
+rows. Reading past 1,000 rows costs one extra request per 1,000 scores (8 per
+refresh for that fixture, against 7). The payload per refresh barely moved
+because scores are most of it and every refresh still reads all of them;
+that is Phase 4's job.

@@ -28,13 +28,13 @@ golf rules.
 
 | | Legacy trip (`sync.ts`) | Product events (`V1TournamentApp.tsx` + `api.ts`) |
 |---|---|---|
-| Reads | realtime subscription, plus a full re-fetch every 15 s and on reconnect | full re-fetch of 10 queries every 15 s, on window focus and when the browser comes back online |
+| Reads | realtime subscription, plus a full re-fetch every 15 s and on reconnect | re-fetch of 7 queries every 15 s, on window focus and when the browser comes back online. Courses and tees are read on opening, then only when a round's course, tees or status changes or after five minutes |
 | Score writes | applied to a local mirror, queued in `localStorage`, flushed on a timer and when signal returns | stored in `localStorage`, shown at once, sent after a 400 ms pause in one batched request; retried until confirmed (`scoreQueue.ts`) |
 | Survives reload offline | yes (tested) | yes, from the last loaded copy plus the queue (tested) |
 | Requests per score | not measured | 1, however many taps it took |
 | Status indicator | live / offline from the sync state | Live / Saving / Offline / Not saved, with a note under the header when action or patience is needed |
 | Multi-step actions | single row writes | start round is three separate writes (enrol players, activate round, mark event active) |
-| Score read size | whole table | all scores for the event in one unpaginated request |
+| Score read size | whole table | all scores for the event, read in pages of 1,000 keyed on `id` (`fetchAllByRound` in `api.ts`), so nothing is cut off at the API's row cap |
 
 ## Offline scoring on product events (Phase 2)
 

@@ -39,12 +39,11 @@ import {
   getEventById,
   listTeams,
   listEventPlayers,
-  listEventRounds,
+  listEventRoundsAndRules,
   listCourses,
   listTees,
   listRoundPlayers,
   listScores,
-  getEventHouseRules,
   startRound as apiStartRound,
   finishRound as apiFinishRound,
   reopenRound as apiReopenRound,
@@ -80,6 +79,8 @@ import { Page, Card, colors, displayStyle } from "./ui";
 // ============================================================================
 
 const POLL_MS = 15_000;
+/** How long this phone trusts its copy of the course list before re-reading it. */
+const STATIC_MAX_AGE_MS = 5 * 60_000;
 
 // The last event data this phone loaded, kept so the event still opens when
 // there is no signal. One event at a time; tied to the signed-in user.
@@ -405,6 +406,7 @@ export default function V1TournamentApp() {
   const uidRef = useRef<string | null>(null);
   uidRef.current = uid;
   const queueRef = useRef<ScoreQueue | null>(null);
+  const staticRef = useRef<{ courses: ProductCourse[]; tees: Tee[]; at: number; signature: string } | null>(null);
   queueRef.current = queue;
 
   const load = useCallback(async () => {
@@ -414,14 +416,30 @@ export default function V1TournamentApp() {
       setDenied(true);
       return;
     }
-    const [teams, players, rounds, courses, tees, houseRules] = await Promise.all([
+    // Courses and tees do not change while people play, and they are the
+    // same for every event, so they are read on opening and again only when a
+    // round's course, tees or status changes, or after STATIC_MAX_AGE_MS.
+    const held = staticRef.current;
+    const stale = !held || Date.now() - held.at > STATIC_MAX_AGE_MS;
+    const [teams, players, { rounds, houseRules }, freshStatic] = await Promise.all([
       listTeams(eventId),
       listEventPlayers(eventId),
-      listEventRounds(eventId),
-      listCourses(),
-      listTees(),
-      getEventHouseRules(eventId),
+      listEventRoundsAndRules(eventId),
+      stale ? Promise.all([listCourses(), listTees()]) : null,
     ]);
+    const signature = rounds
+      .map(({ round: r }) => `${r.id}:${r.course_id}:${r.tee_id ?? ""}:${r.status}`)
+      .join("|");
+    let courseData = freshStatic;
+    if (!courseData && held && held.signature !== signature) {
+      courseData = await Promise.all([listCourses(), listTees()]);
+    }
+    if (courseData) {
+      staticRef.current = { courses: courseData[0], tees: courseData[1], at: Date.now(), signature };
+    } else if (held) {
+      held.signature = signature;
+    }
+    const { courses, tees } = staticRef.current!;
     const roundIds = rounds.map((r) => r.round.id);
     const [roundPlayers, scores] = await Promise.all([
       listRoundPlayers(roundIds),

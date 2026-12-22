@@ -77,7 +77,7 @@ for (const [name, make, eventId] of [
     for (let i = 0; i < rounds; i += 1) {
       const settled = mock.log.length;
       await refocus(page);
-      await expect.poll(() => mock.log.length).toBeGreaterThan(settled + 8);
+      await expect.poll(() => mock.log.length).toBeGreaterThan(settled + 5);
       await page.waitForTimeout(150);
     }
     const refresh = summarize(mock);
@@ -141,7 +141,7 @@ for (const [name, make, eventId, total] of [
     const { mock } = await open(page, backend, make(), eventId);
     const reads = mock.log.filter((r) => r.target === "scores" && r.method === "GET");
     record(`${name}.scores.stored`, total);
-    record(`${name}.scores.delivered`, reads[0]?.returned ?? 0);
+    record(`${name}.scores.delivered`, reads.reduce((sum, r) => sum + (r.returned ?? 0), 0));
     expect(reads[0]?.matched).toBe(total);
   });
 }
